@@ -4,6 +4,14 @@ A BepInEx plugin that turns Onirism into a full first-person VR game over OpenXR
 
 ## Install
 
+Use the [installer](installer/) on Windows or Linux to find Onirism in Steam,
+install BepInEx and Onirism VR, and configure Direct3D 11 and the Linux Proton
+wrapper. Get the installer on its own or at the top level of the mod ZIP from
+[GitHub Releases](https://github.com/ObeseCatLord/Onirism-VR/releases). Run the
+same installer again to update.
+
+### Manual installation
+
 1. Install 64-bit [BepInEx 5.4.23.4](https://github.com/BepInEx/BepInEx/releases) for Unity Mono into the Onirism game directory.
 2. Extract the OnirismVR release ZIP into that same directory. The mod files go under `BepInEx/plugins/OnirismVR/`.
 3. Use a Direct3D 11 launch. If the game starts with a different graphics API, add `-force-d3d11` to its launch options.
