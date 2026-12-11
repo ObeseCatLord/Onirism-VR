@@ -177,15 +177,22 @@ namespace OnirismVR.VR
             return rt;
         }
 
+        static readonly string[] DlssInNames = { "OnirismVR_DlssIn0", "OnirismVR_DlssIn1" };
+        static readonly string[] DlssDepthNames = { "OnirismVR_DlssDepth0", "OnirismVR_DlssDepth1" };
+        static readonly string[] DlssMvNames = { "OnirismVR_DlssMv0", "OnirismVR_DlssMv1" };
+        static readonly string[] UnityMvNames = { "OnirismVR_UnityMv0", "OnirismVR_UnityMv1" };
+        static readonly string[] ReactiveNames = { "OnirismVR_Reactive0", "OnirismVR_Reactive1" };
+
         /// <summary>Main thread: the texture this eye's camera renders into (DLSS input size, with depth).</summary>
         public static RenderTexture ColorTarget(int eye, RenderTexture output)
         {
             var s = InputSize(output.width, output.height);
-            var c = Ensure(ref _color[eye], s.x, s.y, 24, output.format, "OnirismVR_DlssIn" + eye);
-            Ensure(ref _depth[eye], s.x, s.y, 0, RenderTextureFormat.RFloat, "OnirismVR_DlssDepth" + eye);
-            Ensure(ref _mv[eye], s.x, s.y, 0, RenderTextureFormat.RGHalf, "OnirismVR_DlssMv" + eye, true);
-            Ensure(ref _umv[eye], s.x, s.y, 0, RenderTextureFormat.RGHalf, "OnirismVR_UnityMv" + eye);
-            Ensure(ref _mask[eye], s.x, s.y, 0, RenderTextureFormat.R8, "OnirismVR_Reactive" + eye);
+            var c = Ensure(ref _color[eye], s.x, s.y, 24, output.format, DlssInNames[eye]);
+            Ensure(ref _depth[eye], s.x, s.y, 0, RenderTextureFormat.RFloat, DlssDepthNames[eye]);
+            Ensure(ref _mv[eye], s.x, s.y, 0, RenderTextureFormat.RGHalf, DlssMvNames[eye], true);
+            Ensure(ref _umv[eye], s.x, s.y, 0, RenderTextureFormat.RGHalf, UnityMvNames[eye]);
+            if (ReactiveVegetation)
+                Ensure(ref _mask[eye], s.x, s.y, 0, RenderTextureFormat.R8, ReactiveNames[eye]);
             return c;
         }
 

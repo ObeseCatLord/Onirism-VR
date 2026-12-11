@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Pool;
 
 namespace OnirismVR.VR
 {
@@ -48,8 +49,11 @@ namespace OnirismVR.VR
         public static void Apply(GameObject root, bool onTop = false)
         {
             if (root == null) return;
-            foreach (var g in root.GetComponentsInChildren<Graphic>(true))
+            using var buffer = ListPool<Graphic>.Get(out var graphics);
+            root.GetComponentsInChildren(true, graphics);
+            foreach (var g in graphics)
             {
+                if (g == null) continue;
                 var cur = g.material;
                 if (cur != null && cur.renderQueue >= Queue) continue;
                 if (!_original.ContainsKey(g)) _original[g] = g.material == g.defaultMaterial ? null : g.material;
@@ -61,8 +65,10 @@ namespace OnirismVR.VR
         public static void Restore(GameObject root)
         {
             if (root == null) return;
-            foreach (var g in root.GetComponentsInChildren<Graphic>(true))
-                if (_original.TryGetValue(g, out var m)) { g.material = m; _original.Remove(g); }
+            using var buffer = ListPool<Graphic>.Get(out var graphics);
+            root.GetComponentsInChildren(true, graphics);
+            foreach (var g in graphics)
+                if (g != null && _original.TryGetValue(g, out var m)) { g.material = m; _original.Remove(g); }
         }
     }
 }

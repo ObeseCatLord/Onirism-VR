@@ -106,8 +106,9 @@ namespace OnirismVR.Game
             for (int i = 0; i < 2; i++) if (_arms[i].Valid) ComputePalmMapping(_arms[i], i);
 
             _hair.Clear();
-            _boundHair = inv.currentHairstyle; _boundHairChildren = inv.currentHairstyle != null ? inv.currentHairstyle.GetComponentsInChildren<Renderer>(true).Length : 0;
-            if (inv.currentHairstyle != null) _hair.AddRange(inv.currentHairstyle.GetComponentsInChildren<Renderer>(true));
+            _boundHair = inv.currentHairstyle;
+            if (_boundHair != null) _boundHair.GetComponentsInChildren(true, _hair);
+            _boundHairChildren = _hair.Count;
             // Collapse from the neck: outfit collars, hoods and helmets are often weighted to the neck and would otherwise
             // fill the first-person view (bomb suit, hazmat...). Arms hang off the collarbones, not the neck.
             _hide = _head;
@@ -212,7 +213,10 @@ namespace OnirismVR.Game
             var skip = new HashSet<Transform>();
             foreach (var t in _hide.GetComponentsInChildren<Transform>(true)) skip.Add(t);
             foreach (var a in _arms) if (a.Upper != null) foreach (var t in a.Upper.GetComponentsInChildren<Transform>(true)) skip.Add(t);
-            float eyeY = p.position.y + eyeHeight;
+            var position = p.position;
+            var right = p.right;
+            var forward = p.forward;
+            float eyeY = position.y + eyeHeight;
             foreach (var smr in p.GetComponentsInChildren<SkinnedMeshRenderer>(false))
             {
                 if (!smr.enabled || smr.sharedMesh == null || _hair.Contains(smr)) continue;
@@ -230,9 +234,9 @@ namespace OnirismVR.Game
                     }
                     var w = m.MultiplyPoint3x4(verts[i]);
                     if (Mathf.Abs(w.y - eyeY) > 0.12f * s) continue;
-                    var d = w - p.position;
-                    if (Mathf.Abs(Vector3.Dot(d, p.right)) > 0.14f * s) continue;
-                    best = Mathf.Max(best, Vector3.Dot(d, p.forward));
+                    var d = w - position;
+                    if (Mathf.Abs(Vector3.Dot(d, right)) > 0.14f * s) continue;
+                    best = Mathf.Max(best, Vector3.Dot(d, forward));
                 }
             }
             foreach (var mf in p.GetComponentsInChildren<MeshFilter>(false))
@@ -244,14 +248,14 @@ namespace OnirismVR.Game
                 Vector3[] verts;
                 try { verts = mf.sharedMesh.vertices; } catch { continue; }   // non-readable mesh: use its bounds
                 var m = mf.transform.localToWorldMatrix;
-                if (verts == null || verts.Length == 0) { var b = mr.bounds; verts = new[] { mf.transform.InverseTransformPoint(b.center + p.forward * Vector3.Dot(b.extents, new Vector3(Mathf.Abs(p.forward.x), Mathf.Abs(p.forward.y), Mathf.Abs(p.forward.z)))) }; }
+                if (verts == null || verts.Length == 0) { var b = mr.bounds; verts = new[] { mf.transform.InverseTransformPoint(b.center + forward * Vector3.Dot(b.extents, new Vector3(Mathf.Abs(forward.x), Mathf.Abs(forward.y), Mathf.Abs(forward.z)))) }; }
                 foreach (var v in verts)
                 {
                     var w = m.MultiplyPoint3x4(v);
                     if (Mathf.Abs(w.y - eyeY) > 0.12f * s) continue;
-                    var d = w - p.position;
-                    if (Mathf.Abs(Vector3.Dot(d, p.right)) > 0.14f * s) continue;
-                    best = Mathf.Max(best, Vector3.Dot(d, p.forward));
+                    var d = w - position;
+                    if (Mathf.Abs(Vector3.Dot(d, right)) > 0.14f * s) continue;
+                    best = Mathf.Max(best, Vector3.Dot(d, forward));
                 }
             }
             if (Plugin.Cfg.DevCommands.Value)

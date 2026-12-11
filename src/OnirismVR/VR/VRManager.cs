@@ -375,12 +375,13 @@ namespace OnirismVR.VR
                 {
                     try
                     {
-                        UI.PrepareSubmit();
+                        bool submitUi = UI.Visible && Xr.FrameState.shouldRender != 0;
+                        if (submitUi) UI.PrepareSubmit();
                         var panel = UI.PanelLocal;
                         if (Xr.FlipCopyFailed && Stereo.FlipCopy) Stereo.FallBackToFlipBlit();
                         Xr.QueueSubmit(Stereo.RenderedThisFrame ? Stereo.EyePtr[0] : IntPtr.Zero,
                                        Stereo.RenderedThisFrame ? Stereo.EyePtr[1] : IntPtr.Zero,
-                                       UI.Visible, ToStage(panel), UI.PanelSize, UI.Native.Ptr, _theater, Stereo.EyesBottomUp, Stereo.FlipCopy);
+                                       submitUi, ToStage(panel), UI.PanelSize, UI.Native.Ptr, _theater, Stereo.EyesBottomUp, Stereo.FlipCopy);
                     }
                     finally { if (Xr.FrameWaited) Xr.QueueSubmit(IntPtr.Zero, IntPtr.Zero, false, default, default, IntPtr.Zero); }
                 }

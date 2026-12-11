@@ -99,7 +99,6 @@ namespace OnirismVR.Game
             root.localRotation = Quaternion.identity;
             root.anchorMin = root.anchorMax = new Vector2(0.5f, 0.5f);
             s.NextBounds = 0;
-            VRUiQueue.Apply(root.gameObject, true);
             if (s == _gadgets) LayoutGadgets(s);
             VRLog.Info($"Wrist HUD: {s.Name} section '{root.name}' lifted onto the {(s.Hand == 0 ? "left" : "right")} wrist");
         }

@@ -157,10 +157,7 @@ namespace OnirismVR.VR
                 if (tn == "HxVolumetricCamera" || tn == "ShinySSRR") { if (!_aoComponents.Contains(b)) _aoComponents.Add(b); ApplyFx(b); if (!b.enabled) off_.Add(tn); continue; }
                 if (tn == "HxVolumetricImageEffect" && Plugin.Cfg.Volumetrics.Value == "Off") { b.enabled = false; _disabled.Add(b); off_.Add(tn); continue; }
                 if (Matches(tn, HbaoTypes)) { if (!_aoComponents.Contains(b)) _aoComponents.Add(b); ApplyAO(b); if (!b.enabled) off_.Add(tn); continue; }
-                bool off =
-                    (Plugin.Cfg.Reflections.Value == "Off" && Matches(tn, SsrTypes)) ||
-                    (Plugin.Cfg.DisableCameraFilters.Value && (Matches(tn, StereoBreakers) || tn.StartsWith("CameraFilterPack_Blur") || tn.StartsWith("CameraFilterPack_Distortion")));
-                if (off) { b.enabled = false; _disabled.Add(b); off_.Add(tn); continue; }
+                if (ShouldDisableEffect(tn)) { b.enabled = false; _disabled.Add(b); off_.Add(tn); continue; }
                 if (b is CameraFilterPack_AAA_Blood_Hit bh) { if (!_bloodHits.Contains(bh)) _bloodHits.Add(bh); continue; }
                 if (b is LuxWater.LuxWater_UnderWaterBlur wb) { if (!_waterBlurs.Contains(wb)) _waterBlurs.Add(wb); continue; }
                 if (Plugin.Cfg.DisableBeautifyHeavy.Value && tn == "Beautify") TrimBeautify(b);
@@ -394,17 +391,24 @@ namespace OnirismVR.VR
         static Camera _breakerCam; static Behaviour[] _breakerComps;
         static void RecheckBreakers()
         {
-            if (_breakerComps == null || _breakerCam == null || !Plugin.Cfg.DisableCameraFilters.Value) return;
+            if (_breakerComps == null || _breakerCam == null || !Plugin.Cfg.VrPerformancePreset.Value) return;
             foreach (var b in _breakerComps)
             {
-                if (b == null || !b.enabled || _disabled.Contains(b)) continue;
+                if (b == null || !b.enabled) continue;
                 var tn = b.GetType().Name;
-                bool off = Matches(tn, StereoBreakers) || tn.StartsWith("CameraFilterPack_Blur") || tn.StartsWith("CameraFilterPack_Distortion")
-                           || (Plugin.Cfg.Reflections.Value == "Off" && Matches(tn, SsrTypes));
-                if (!off) continue;
-                b.enabled = false; _disabled.Add(b);
+                if (!ShouldDisableEffect(tn)) continue;
+                b.enabled = false;
+                if (!_aoOriginal.ContainsKey(b) && !_disabled.Contains(b)) _disabled.Add(b);
                 VRLog.Info($"VR preset: '{tn}' switched on by the game on '{_breakerCam.name}', off again for VR");
             }
+        }
+
+        static bool ShouldDisableEffect(string typeName)
+        {
+            return (Plugin.Cfg.Reflections.Value == "Off" && Matches(typeName, SsrTypes)) ||
+                   (Plugin.Cfg.DisableCameraFilters.Value &&
+                    (Matches(typeName, StereoBreakers) || typeName.StartsWith("CameraFilterPack_Blur") ||
+                     typeName.StartsWith("CameraFilterPack_Distortion")));
         }
 
         static bool Matches(string tn, string[] list)
