@@ -1,6 +1,6 @@
 # Onirism VR
 
-A BepInEx plugin that turns Onirism into a full first-person VR game over OpenXR (Direct3D 11, with Proton support on Linux).
+A BepInEx plugin that turns Onirism into a full first-person VR game over OpenXR (Direct3D 11, with Proton support on Linux). It is very much not done yet, need to do more testing for things like vehicles.
 
 ## Install
 
