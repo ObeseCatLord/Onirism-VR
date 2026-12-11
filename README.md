@@ -19,6 +19,7 @@ The release was compiled against Steam build 26486756. Linux users need Proton w
 
    The wrapper enables BepInEx and detects running Monado or WiVRn services. It also accepts an existing runtime setup.
 3. If the runtime is unavailable, the game plays flat while the mod retries every 5 seconds.
+   Add `-novr` to the game launch options to play in desktop mode. With the Proton wrapper, put it after `%command%`.
 
 Check `BepInEx/LogOutput.log` for startup and rendering errors. Set `ONIRISMVR_DEBUG=1` in the environment to enable Proton and OpenXR diagnostics on Linux. To uninstall, remove `BepInEx/plugins/OnirismVR/` and clear the wrapper from your Steam launch options.
 

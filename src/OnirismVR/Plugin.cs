@@ -27,6 +27,11 @@ namespace OnirismVR
         void Awake()
         {
             Log = Logger;
+            if (Array.Exists(Environment.GetCommandLineArgs(), arg => string.Equals(arg, "-novr", StringComparison.OrdinalIgnoreCase)))
+            {
+                Log.LogInfo("Desktop mode requested with -novr.");
+                return;
+            }
             VRLog.Init();
             Cfg = new VRConfig(Config);
             // developer test sessions switch settings through commands (upscaler, foveation, effects...): they stay in
