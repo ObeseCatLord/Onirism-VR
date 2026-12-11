@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>OnirismVR</AssemblyName>
+    <RootNamespace>OnirismVR</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS8500</NoWarn>
+    <!-- Path to the Onirism install (override with -p:GameDir=...) -->
+    <GameDir Condition="'$(GameDir)' == ''">$(MSBuildThisFileDirectory)../../..</GameDir>
+    <Managed>$(GameDir)/Onirism_Data/Managed</Managed>
+    <DeployDir>$(GameDir)/BepInEx/plugins/OnirismVR</DeployDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx"><HintPath>$(GameDir)/BepInEx/core/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(GameDir)/BepInEx/core/0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)/Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(Managed)/Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="com.rlabrecque.steamworks.net"><HintPath>$(Managed)/com.rlabrecque.steamworks.net.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="HBAO.Runtime"><HintPath>$(Managed)/HBAO.Runtime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Rewired_Core"><HintPath>$(Managed)/Rewired_Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>$(Managed)/Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(Managed)/UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="$(Managed)/UnityEngine.dll;$(Managed)/UnityEngine.*Module.dll" Exclude="$(Managed)/UnityEngine.UIModule.dll;$(Managed)/UnityEngine.UI.dll">
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(Managed)/UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <Target Name="Deploy" AfterTargets="Build" Condition="'$(NoDeploy)' != 'true'">
+    <MakeDir Directories="$(DeployDir)" />
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(DeployDir)" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)../../native/x86_64/openxr_loader.dll" DestinationFolder="$(DeployDir)" />
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)../../native/x86_64/OnirismVRNative.dll" DestinationFolder="$(DeployDir)" />
+    <!-- VR replacement shaders, built by unity/build.sh with the game's Unity version -->
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)../../native/x86_64/onirismvr.shaders" DestinationFolder="$(DeployDir)" />
+  </Target>
+</Project>

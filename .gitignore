@@ -1,0 +1,16 @@
+# Decompiled game code and IL dumps (the game's own code: research aid only, never committed)
+dump/
+# Proton/Wine prefix used for headless testing
+prefix/
+# Build outputs
+src/OnirismVR/bin/
+src/OnirismVR/obj/
+tools/ildump/bin/
+tools/ildump/obj/
+tools/ildump/out/
+# Test run artefacts
+scripts/*.log
+scripts/monado-sim.pid
+scripts/monado-sim.fifo
+scripts/debug-launch
+native/obj/
