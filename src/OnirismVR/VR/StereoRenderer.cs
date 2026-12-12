@@ -340,15 +340,21 @@ namespace OnirismVR.VR
             float a = Mathf.Tan(Mathf.Clamp(Plugin.Cfg.FoveationInsetDegrees.Value, 10f, 45f) * Mathf.Deg2Rad);   // inset half-size (tangent)
             float ang = Mathf.Atan(a);
             var insetFov = new XrFovf { angleLeft = -ang, angleRight = ang, angleUp = ang, angleDown = -ang };
+            // Both eyes share camera effects, even on headsets with asymmetric frusta.
+            int iw = 1, ih = 1;
+            for (int eye = 0; eye < 2; eye++)
+            {
+                var f = fovs[eye];
+                iw = Mathf.Max(iw, Mathf.RoundToInt(2f * a * Eyes[eye].width / (Mathf.Tan(f.angleRight) - Mathf.Tan(f.angleLeft))));
+                ih = Mathf.Max(ih, Mathf.RoundToInt(2f * a * Eyes[eye].height / (Mathf.Tan(f.angleUp) - Mathf.Tan(f.angleDown))));
+            }
             for (int eye = 0; eye < 2; eye++)
             {
                 var fov = fovs[eye];
                 float tl = Mathf.Tan(fov.angleLeft), tr = Mathf.Tan(fov.angleRight), tu = Mathf.Tan(fov.angleUp), td = Mathf.Tan(fov.angleDown);
-                int W = Eyes[eye].width, H = Eyes[eye].height;
                 // the periphery is drawn at the inset's size (its resolution follows from the inset's): the game's effects
                 // keep buffers sized to the camera's target, and two sizes alternating every render made them re-create those
                 // each time until the GPU ran out of memory (measured: 180-380 ms frames at Beyond resolution)
-                int iw = Mathf.RoundToInt(2f * a * W / (tr - tl)), ih = Mathf.RoundToInt(2f * a * H / (tu - td));
                 Ensure(ref _per[eye], iw, ih);
                 Ensure(ref _ins[eye], iw, ih);
                 bool fromEyes = false;

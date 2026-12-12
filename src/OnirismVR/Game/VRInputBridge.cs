@@ -41,10 +41,30 @@ namespace OnirismVR.Game
         public static int MoveHand => Plugin.Cfg.LeftHanded.Value ? 1 : 0;
         public static int WeaponHand => Plugin.Cfg.LeftHanded.Value ? 0 : 1;
 
-        static bool _stickDownLatch, _stickUpLatch;
+        public static bool GuardHeld { get; private set; }
+        static float _guardTime;
+        static int _guardHand = -1;
+
+        static void UpdateGuard(XrHandState hand, int index)
+        {
+            // The shaft follows the grip pitched up 15 degrees. Compare in tracking space
+            // so snap turns and recentering cannot change the gesture.
+            var rig = VR.VRManager.Instance.Rig;
+            Vector3 right = Vector3.Cross(Vector3.up, rig.HeadLocal.rotation * Vector3.forward).normalized;
+            Vector3 shaft = hand.GripRotation * (Quaternion.Euler(-15f, 0, 0) * Vector3.forward);
+            float sideways = Mathf.Abs(Vector3.Dot(right, shaft));
+            if (_guardHand != index || sideways < 0.76f) _guardTime = 0f;
+            _guardHand = index;
+            if (sideways >= 0.87f) _guardTime += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            else if (_guardTime < 0.12f) _guardTime = 0f;
+            GuardHeld = _guardTime >= 0.12f;
+        }
 
         public static void Clear()
         {
+            Active = GuardHeld = false;
+            _guardTime = _chargeT = _dashUntil = _rollQueuedUntil = 0f;
+            System.Array.Clear(_pulseUntil, 0, N);
             for (int i = 0; i < N; i++) { Axis[i] = 0; Held[i] = Down[i] = Up[i] = false; }
         }
 
@@ -52,13 +72,17 @@ namespace OnirismVR.Game
         {
             for (int i = 0; i < N; i++) { _prevHeld[i] = Held[i]; Held[i] = false; Axis[i] = 0; }
             Active = focused && hands != null;
+            GuardHeld = false;
+            bool menu = VR.VRManager.Instance != null && VR.VRManager.Instance.MenuMode;
+            bool cutscene = GameManager.manager != null && GameManager.manager.isInCutscene;
+            bool charging = false;
+            bool guarding = false;
             if (Active)
             {
                 var mv = hands[MoveHand]; var wp = hands[WeaponHand];
                 Vector2 move = Deadzone(mv.Stick, 0.15f);
                 Axis[(int)IT.AxisX] = move.x;
                 Axis[(int)IT.AxisY] = move.y;
-                bool menu = VR.VRManager.Instance != null && VR.VRManager.Instance.MenuMode;
                 // Touch-style controllers have one menu button (left), in either handedness: a tap pauses, a hold released
                 // within 0.6-1.5 s opens the map (a tick at 0.6 s), held longer it recenters (VRGameplay). Otherwise the
                 // move hand's menu button pauses and the weapon hand's opens the map.
@@ -79,7 +103,9 @@ namespace OnirismVR.Game
                 else { Set(IT.Menu, mv.Menu); Set(IT.Start, mv.Menu); }
                 if (!menu) Set(IT.PerformAction, mv.Primary);   // in menus the same button is the menu's Option 1
 
-                bool cutscene = GameManager.manager != null && GameManager.manager.isInCutscene;
+                if (cutscene || (menu && VRVehicles.Current != VRVehicles.Mode.None &&
+                    !(MapUIController.controller != null && MapUIController.controller.mapToggled)))
+                    Axis[(int)IT.AxisX] = Axis[(int)IT.AxisY] = 0f;
                 // the new-game intro is a timed scene, not a cutscene: B / Y on either hand ends it
                 if (VRIntroSkip.Running && (mv.SecondaryDown || wp.SecondaryDown || mv.MenuDown)) VRIntroSkip.Requested = true;
                 UpdateSecondaryGestures(hands, menu || cutscene || VRVehicles.Driving || VRVehicles.Current != VRVehicles.Mode.None);
@@ -95,7 +121,11 @@ namespace OnirismVR.Game
                     // Menus/pause/shops/map: only menu-safe actions. Right B goes back, right A confirms (Lugh, see
                     // RewiredMenuInput), laser + trigger clicks (VRUI). B closes the map.
                     bool mapOpen = MapUIController.controller != null && MapUIController.controller.mapToggled;
-                    if (mapOpen) Set(IT.Map, wp.Secondary || mv.Secondary || wp.Menu);
+                    if (mapOpen)
+                    {
+                        Set(IT.Map, wp.Secondary || mv.Secondary || wp.Menu);
+                        Axis[(int)IT.CycleWeaponAxis] = Deadzone(wp.Stick, 0.2f).y;
+                    }
                     else Set(IT.Cancel, wp.Secondary && !LughMouseInput.SuppressCancel);
                     Set(IT.DialogueTextSkip, wp.Primary);
                     _climbGrip = false;
@@ -119,6 +149,13 @@ namespace OnirismVR.Game
                     Set(IT.Zoom, wp.Secondary);
                     _climbGrip = false;
                 }
+                else if (VRVehicles.Current == VRVehicles.Mode.Scooter && mv.GripHeld && wp.GripHeld &&
+                         mv.PoseValid && wp.PoseValid && Plugin.Cfg.PhysicalSteering.Value)
+                {
+                    // Both grips belong to the handlebars. Keep jump and interact available.
+                    Set(IT.Jump, wp.Primary);
+                    _climbGrip = false;
+                }
                 else if (!SuppressGameplay)
                 {
                     if (Tap[WeaponHand]) PulseRoll();                                     // slide / dash
@@ -139,7 +176,12 @@ namespace OnirismVR.Game
                     if (VRWeapons.Dual && item.TriggerDown && !empty) VRWeapons.DropOffhandUmbrella(VRGameplay.Inv);
                     Set(IT.Fire, item.TriggerHeld && !umbrella && !empty);
                     // the umbrella's trigger charges it (the game has no umbrella attacks while a gun is drawn: swings still hit)
-                    _chargeT = umbrella && item.TriggerHeld ? _chargeT + Time.unscaledDeltaTime : 0f;
+                    charging = umbrella && item.TriggerHeld;
+                    if (charging) _chargeT += Time.unscaledDeltaTime;
+                    guarding = umbrella && item.PoseValid && !item.TriggerHeld && _chargeT == 0f &&
+                        VRGameplay.PlayerMode && !VRClimb.Active && VRVehicles.Current == VRVehicles.Mode.None &&
+                        move == Vector2.zero && Time.unscaledTime >= _dashUntil;
+                    if (guarding) UpdateGuard(item, ih);
                     Set(IT.Melee, umbrella && item.TriggerHeld && (Plugin.Cfg.TriggerMeleeCombo.Value || _chargeT > 0.3f));
                     bool climbing = VRClimb.Active && Plugin.Cfg.HandClimbing.Value;
                     // climbing / hanging: A lets go (the game's Climb input); grips are your hands on the holds
@@ -147,13 +189,13 @@ namespace OnirismVR.Game
                     else Set(IT.Jump, wp.Primary);
                     Set(IT.DialogueTextSkip, wp.Primary || item.TriggerHeld);
                     // the weapon hand's grip away from the holster zones (zones from last frame): climb/grab
-                    if (wp.GripDown) _climbGrip = VRWeapons.Zone[WeaponHand] == 0 && !AtMouth(WeaponHand) && !VRGunExtras.NearForegrip[WeaponHand] && VRGunExtras.MagHand != WeaponHand;
+                    if (wp.GripDown) _climbGrip = VRVehicles.Current == VRVehicles.Mode.None && VRWeapons.Zone[WeaponHand] == 0 && !AtMouth(WeaponHand) && !VRGunExtras.NearForegrip[WeaponHand] && VRGunExtras.MagHand != WeaponHand;
                     if (!wp.GripHeld) _climbGrip = false;
                     if (climbing) _climbGrip = false;
                     else Set(IT.Climb, _climbGrip);
                     // left grip in the open = slide / dodge (also right B, right stick down), except around the held gun's
                     // front, where the grip takes the gun in both hands
-                    if (mv.GripDown && VRWeapons.Zone[MoveHand] == 0 && !AtMouth(MoveHand) && !VRGameplay.LeftHandBusy && !VRGunExtras.NearForegrip[MoveHand]
+                    if (mv.GripDown && VRVehicles.Current == VRVehicles.Mode.None && VRWeapons.Zone[MoveHand] == 0 && !AtMouth(MoveHand) && !VRGameplay.LeftHandBusy && !VRGunExtras.NearForegrip[MoveHand]
                         && !VRGunExtras.NearGun[MoveHand] && VRGunExtras.MagHand != MoveHand && !climbing && !VRGadgets.InHand(MoveHand) && !VRWeapons.Holds(MoveHand))
                         PulseRoll();
                     VRPosture.Update(wp, Held);
@@ -164,9 +206,16 @@ namespace OnirismVR.Game
                     VRWeaponSelector.GadgetStep = 0;
                 }
                 // Vehicles take throttle from the triggers and steering from the wheel (see VRVehicles).
-                VRVehicles.ApplyInput(hands);
+                if (!menu && !cutscene) VRVehicles.ApplyInput(hands);
             }
-            if (Active && Time.unscaledTime < _dashUntil && !SuppressGameplay) Axis[(int)IT.AxisY] = 1f;
+            if (!charging) _chargeT = 0f;
+            if (!guarding) _guardTime = 0f;
+            if (!Active || VRVehicles.Current != VRVehicles.Mode.None || SuppressGameplay || menu || cutscene)
+            {
+                _dashUntil = _rollQueuedUntil = 0f;
+                _pulseUntil[(int)IT.Roll] = _pulseUntil[(int)IT.Dodge] = 0f;
+            }
+            else if (Time.unscaledTime < _dashUntil) Axis[(int)IT.AxisY] = 1f;
             if (Active) { FlushRoll(); for (int i = 0; i < N; i++) if (Time.unscaledTime < _pulseUntil[i]) Held[i] = true; }
             for (int i = 0; i < N; i++) { Down[i] = Held[i] && !_prevHeld[i]; Up[i] = !Held[i] && _prevHeld[i]; }
         }

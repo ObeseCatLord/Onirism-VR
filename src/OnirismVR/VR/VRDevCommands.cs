@@ -221,7 +221,7 @@ namespace OnirismVR.VR
                 case "mirrorcheck": return MirrorCheck();
                 case "gunplane": { var g = inv ? inv.activeWeapon : null; var w = g ? g.GetComponent<Weapon>() : null; if (!w || !w.projectileExit) return "no gun"; var gt = g.transform;
                     Vector3 barrel = gt.InverseTransformDirection(w.projectileExit.transform.forward).normalized, up = VRWeapons.GunUpLocalFor(w, barrel), side = Vector3.Cross(barrel, up).normalized;
-                    float ex = Vector3.Dot(gt.InverseTransformPoint(w.projectileExit.transform.position), side); float lo = 1e9f, hi = -1e9f, wlo = 1e9f, whi = -1e9f; var sb = new System.Text.StringBuilder();
+                    float ex = Vector3.Dot(gt.InverseTransformPoint(w.projectileExit.transform.position), side); float lo = 1e9f, hi = -1e9f; var sb = new System.Text.StringBuilder();
                     foreach (var r in g.GetComponentsInChildren<Renderer>(false)) { if (r is ParticleSystemRenderer || !r.enabled) continue; var lb = r.localBounds; float rl = 1e9f, rh = -1e9f;
                         for (int k = 0; k < 8; k++) { var c = lb.center + Vector3.Scale(lb.extents, new Vector3((k & 1) == 0 ? -1 : 1, (k & 2) == 0 ? -1 : 1, (k & 4) == 0 ? -1 : 1)); float d = Vector3.Dot(gt.InverseTransformPoint(r.transform.TransformPoint(c)), side); rl = Mathf.Min(rl, d); rh = Mathf.Max(rh, d); }
                         float vol = lb.size.x * lb.size.y * lb.size.z; lo = Mathf.Min(lo, rl); hi = Mathf.Max(hi, rh); sb.Append($" [{r.name} {rl:F3}..{rh:F3}]"); }
@@ -757,8 +757,11 @@ namespace OnirismVR.VR
         static string State()
         {
             var m = VRManager.Instance; var inv = VRGameplay.Inv;
+            var melee = inv?.pickedMeleeWeapon;
+            bool unlocked = melee != null && SaveManager.I != null && SaveManager.I.activeSave != null &&
+                SaveManager.I.CheckCurrentSaveForEvent(melee.chargeEvent);
             return $"selectorOpen={Game.VRWeaponSelector.IsOpen} selHand={Game.VRWeaponSelector.Hand} hover={Game.VRWeaponSelector.Hover} itemHand={Game.VRWeapons.HeldHand} stroke=[{Game.VRWeapons.StrokeState}] posture={Game.VRPosture.Current}/{Game.VRPosture.Physical} drop={Game.VRPosture.ViewDrop:F2} active={(inv && inv.activeWeapon ? inv.activeWeapon.name : "-")} sel={(inv ? inv.selectedPickedWeapon : -1)} " +
-                   $"umbrella={VRGameplay.UmbrellaOut} hipDist={Game.VRWeapons.LastHipDistance:F2} hitbox={Game.VRWeapons.HitboxActive} swingSpeed={Game.VRWeapons.LastSwingSpeed:F2} fires={Game.Patches.FireCount} meleeHits={Game.Patches.MeleeHitCount} contacts={Game.Patches.MeleeContactCount} otherDamage={Game.Patches.OtherDamageCount} vehAim={Game.Patches.VehicleAimSwaps} vehShots={Game.Patches.VehicleShots} " +
+                   $"umbrella={VRGameplay.UmbrellaOut} guard={VRInputBridge.GuardHeld} blocking={VRGameplay.Player?.blocking} charging={melee?.charging} unlocked={unlocked} meleeHeld={VRInputBridge.Held[(int)InputManager.InputType.Melee]} chargeAge={Time.time - melee?.lastTriggered:F2} hipDist={Game.VRWeapons.LastHipDistance:F2} hitbox={Game.VRWeapons.HitboxActive} swingSpeed={Game.VRWeapons.LastSwingSpeed:F2} fires={Game.Patches.FireCount} meleeHits={Game.Patches.MeleeHitCount} contacts={Game.Patches.MeleeContactCount} otherDamage={Game.Patches.OtherDamageCount} vehAim={Game.Patches.VehicleAimSwaps} vehShots={Game.Patches.VehicleShots} " +
                    $"muzzleAim={VRGameplay.MuzzleAiming} vehicle[{Game.VRVehicles.Describe()}] seated={VRGameplay.Seated} crouched={Game.VRInputBridge.PhysicallyCrouched} " +
                    $"haptics={Game.VRHaptics.Played}/{Game.VRHaptics.Last} zones={Game.VRWeapons.ZoneName(Game.VRWeapons.Zone[0])}/{Game.VRWeapons.ZoneName(Game.VRWeapons.Zone[1])} climb={Game.VRInputBridge.Held[(int)InputManager.InputType.Climb]} " +
                    $"map={(MapUIController.controller ? MapUIController.controller.mapToggled : false)} scooter={(VRGameplay.Carol ? VRGameplay.Carol.onScooter : false)} gadget={(VRGameplay.Inv && VRGameplay.Inv.gadgetSelected ? VRGameplay.Inv.gadgetSelected.name : "-")} " +

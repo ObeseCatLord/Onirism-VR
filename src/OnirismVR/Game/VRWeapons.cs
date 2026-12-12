@@ -720,11 +720,13 @@ namespace OnirismVR.Game
         static void UpdateMelee(VRRig rig, XrRuntime xr, Inventory inv, XrHandState hand, int wh)
         {
             var mw = inv.pickedMeleeWeapon;
-            if (!VRGameplay.MeleeVisible || mw == null || !hand.PoseValid) { if (_hitbox) _hitbox.SetActive(false); _haveTip = false; _havePrevShaft = false; _stroke = Stroke.Idle; return; }
+            // The game also uses lastTriggered to time the charged attack on release.
+            // Keep the umbrella visible while guarding without resetting a live charge.
+            if (mw != null && VRGameplay.MeleeVisible && !mw.charging && !VRInputBridge.Held[(int)InputManager.InputType.Melee])
+                mw.lastTriggered = Time.time;
+            if (!VRGameplay.MeleeVisible || mw == null || !hand.PoseValid || VRInputBridge.GuardHeld || VRGameplay.Player.blocking || VRVehicles.Current != VRVehicles.Mode.None) { if (_hitbox) _hitbox.SetActive(false); _haveTip = false; _havePrevShaft = false; _stroke = Stroke.Idle; return; }
             if (_hitboxOwner != mw) BuildHitbox(mw, inv);
             if (_hitbox == null) return;
-
-            mw.lastTriggered = Time.time;   // keep the legacy auto-hide from putting it away
 
             // Tip speed from frame-to-frame motion (includes locomotion; subtract Carol's own velocity).
             LiveShaft(out var shaftBase, out var shaftDir, out var shaftLen);

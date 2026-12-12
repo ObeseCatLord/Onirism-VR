@@ -26,7 +26,7 @@ namespace OnirismVR.XR
         public XrSessionState SessionState = XrSessionState.Unknown;
         public bool SessionRunning;
         public bool IsFocused => SessionState == XrSessionState.Focused;
-        public bool ShouldQuit;
+        public volatile bool ShouldQuit;
         public XrInput Input;
         public int EyeWidth, EyeHeight;
         /// <summary>Eye gaze (tracking space, Unity convention) when an eye tracker is present and delivering.</summary>
@@ -132,6 +132,7 @@ namespace OnirismVR.XR
                 if (InitRetryable) VRLog.Warn("OpenXR not available yet: " + e.Message);
                 else VRLog.Error("OpenXR init failed: " + e);
                 DestroyHandles();
+                ReleaseGraphics();
                 InitState = -1;
             }
         }
@@ -154,10 +155,15 @@ namespace OnirismVR.XR
             DestroyHandles();
             SessionRunning = false; FrameWaited = false; _begun = false; ShouldQuit = false; ViewsValid = false;
             _flipFailed = false; FlipCopyFailed = false; InitState = 0; DevFlipTarget = IntPtr.Zero;
-            if (_context != null) { D3D11.Release(_context.Ptr); _context = null; }
-            if (_device != IntPtr.Zero) { D3D11.Release(_device); _device = IntPtr.Zero; }
+            ReleaseGraphics();
             Destroyed = true;
             VRLog.Info("OpenXR session and instance destroyed");
+        }
+
+        void ReleaseGraphics()
+        {
+            if (_context != null) { D3D11.Release(_context.Ptr); _context = null; }
+            if (_device != IntPtr.Zero) { D3D11.Release(_device); _device = IntPtr.Zero; }
         }
 
         void DestroyHandles()
@@ -231,12 +237,13 @@ namespace OnirismVR.XR
             XrNative.Check(XrNative.xrGetSystem(_instance, &sgi, &sys), "xrGetSystem (is the headset connected and the runtime running?)");
             _systemId = sys;
             var ht = new XrSystemHandTrackingPropertiesEXT { type = XrHandTracking.SystemProps };
-            var eg = new XrSystemEyeGazeInteractionPropertiesEXT { type = (XrStructureType)1000030001, next = _handExt ? &ht : null };
+            var eg = new XrSystemEyeGazeInteractionPropertiesEXT { type = XrStructureType.SystemEyeGazeInteractionPropertiesEXT, next = _handExt ? &ht : null };
             var sp = new XrSystemProperties { type = XrStructureType.SystemProperties, next = eyeGazeExt ? (void*)&eg : _handExt ? &ht : null };
-            if (XrNative.xrGetSystemProperties(_instance, _systemId, &sp) >= 0)
+            bool haveProperties = XrNative.xrGetSystemProperties(_instance, _systemId, &sp) >= 0;
+            if (haveProperties)
                 SystemName = XrNative.ReadString(sp.systemName, 256);
-            EyeTrackingSupported = eyeGazeExt && eg.supportsEyeGazeInteraction != 0;
-            _handExt &= ht.supportsHandTracking != 0;
+            EyeTrackingSupported = haveProperties && eyeGazeExt && eg.supportsEyeGazeInteraction != 0;
+            _handExt &= haveProperties && ht.supportsHandTracking != 0;
             VRLog.Info("Hand tracking: " + (_handExt ? "supported" + (_handSourceExt ? " (controller data source)" : "") : "no"));
             VRLog.Info($"OpenXR runtime: {RuntimeName}, system: {SystemName}, eye tracking: {(EyeTrackingSupported ? "yes" : eyeGazeExt ? "extension present, no eye tracker" : "no")}");
 
@@ -457,8 +464,10 @@ namespace OnirismVR.XR
                 var h = Input.Hands[i];
                 var vel = new XrSpaceVelocity { type = XrStructureType.SpaceVelocity };
                 loc = new XrSpaceLocation { type = XrStructureType.SpaceLocation, next = &vel };
+                const ulong both = XrConst.SpaceLocationOrientationValid | XrConst.SpaceLocationPositionValid;
+                h.Velocity = h.AngularVelocity = Vector3.zero;
                 bool ok = XrNative.xrLocateSpace(Input.GripSpaces[i], _space, time, &loc) >= 0
-                          && (loc.locationFlags & (XrConst.SpaceLocationOrientationValid | XrConst.SpaceLocationPositionValid)) != 0;
+                          && (loc.locationFlags & both) == both;
                 h.PoseValid = ok;
                 if (ok)
                 {
@@ -467,8 +476,9 @@ namespace OnirismVR.XR
                     if ((vel.velocityFlags & XrConst.SpaceVelocityAngularValid) != 0) h.AngularVelocity = ToUnityAngular(vel.angularVelocity);
                 }
                 loc = new XrSpaceLocation { type = XrStructureType.SpaceLocation };
-                if (XrNative.xrLocateSpace(Input.AimSpaces[i], _space, time, &loc) >= 0 && (loc.locationFlags & XrConst.SpaceLocationOrientationValid) != 0)
+                if (XrNative.xrLocateSpace(Input.AimSpaces[i], _space, time, &loc) >= 0 && (loc.locationFlags & both) == both)
                 { var p = ToUnity(loc.pose); h.AimPosition = p.position; h.AimRotation = p.rotation; }
+                else { h.AimPosition = h.GripPosition; h.AimRotation = h.GripRotation; }
             }
         }
 
@@ -624,19 +634,27 @@ namespace OnirismVR.XR
             uint idx;
             if (XrNative.xrAcquireSwapchainImage(swapchain, &ai, &idx) < 0) return false;
             var wi = new XrSwapchainImageWaitInfo { type = XrStructureType.SwapchainImageWaitInfo, timeout = XrConst.InfiniteDuration };
-            if (XrNative.xrWaitSwapchainImage(swapchain, &wi) >= 0)
+            var wait = XrNative.xrWaitSwapchainImage(swapchain, &wi);
+            if (wait != XrResult.Success)
             {
-                if (!flip) _context.CopyResource(images[idx], src);
-                else if (!Native.FlipCopy(images[idx], src))
-                {
-                    // the image would arrive upside down: copied as is, and said once (StereoRenderer then flips by blit)
-                    _context.CopyResource(images[idx], src);
-                    if (!_flipFailed) { _flipFailed = true; FlipCopyFailed = true; VRLog.Error("Flip copy failed: " + Native.LastError); }
-                }
+                // Only a successfully waited image can be released. Recreate the session
+                // rather than reusing a swapchain with an outstanding acquisition.
+                VRLog.Error("xrWaitSwapchainImage: " + wait);
+                ShouldQuit = true;
+                return false;
+            }
+            if (!flip) _context.CopyResource(images[idx], src);
+            else if (!Native.FlipCopy(images[idx], src))
+            {
+                _context.CopyResource(images[idx], src);
+                if (!_flipFailed) { _flipFailed = true; FlipCopyFailed = true; VRLog.Error("Flip copy failed: " + Native.LastError); }
             }
             var ri = new XrSwapchainImageReleaseInfo { type = XrStructureType.SwapchainImageReleaseInfo };
-            XrNative.xrReleaseSwapchainImage(swapchain, &ri);
-            return true;
+            var release = XrNative.xrReleaseSwapchainImage(swapchain, &ri);
+            if (release == XrResult.Success) return true;
+            VRLog.Error("xrReleaseSwapchainImage: " + release);
+            ShouldQuit = true;
+            return false;
         }
 
         // ================================================================ conversions (OpenXR RH -Z fwd  <->  Unity LH +Z fwd)

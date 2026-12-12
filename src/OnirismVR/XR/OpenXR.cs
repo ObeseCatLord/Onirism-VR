@@ -32,6 +32,7 @@ namespace OnirismVR.XR
     public enum XrStructureType : int
     {
         Unknown = 0, ApiLayerProperties = 1, ExtensionProperties = 2, InstanceCreateInfo = 3,
+        SystemEyeGazeInteractionPropertiesEXT = 1000030000,
         SystemGetInfo = 4, SystemProperties = 5, ViewLocateInfo = 6, View = 7, SessionCreateInfo = 8,
         SwapchainCreateInfo = 9, SessionBeginInfo = 10, ViewState = 11, FrameEndInfo = 12,
         HapticVibration = 13, EventDataBuffer = 16, EventDataInstanceLossPending = 17,
@@ -134,7 +135,7 @@ namespace OnirismVR.XR
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct XrSystemGetInfo { public XrStructureType type; public void* next; public int formFactor; }
 
-    /// <summary>XR_EXT_eye_gaze_interaction: chained to XrSystemProperties (type 1000030001).</summary>
+    /// <summary>XR_EXT_eye_gaze_interaction: chained to XrSystemProperties (type 1000030000).</summary>
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct XrSystemEyeGazeInteractionPropertiesEXT { public XrStructureType type; public void* next; public uint supportsEyeGazeInteraction; }
 

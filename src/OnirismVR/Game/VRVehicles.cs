@@ -113,16 +113,16 @@ namespace OnirismVR.Game
                 var h = hands[i];
                 Vector3 local = WheelLocal(HandWorld(h));
                 bool near = Mathf.Abs(new Vector2(local.x, local.y).magnitude - radius) < 0.12f * rig.Scale && Mathf.Abs(local.z) < 0.15f * rig.Scale;
-                if (!_grab[i] && h.GripDown && near && Plugin.Cfg.PhysicalSteering.Value)
+                if (!_grab[i] && h.PoseValid && h.GripDown && near && Plugin.Cfg.PhysicalSteering.Value)
                 {
                     _grab[i] = true; VRHaptics.Grab(i);
                     RebaseGrabs(hands);
                 }
-                else if (_grab[i] && !h.GripHeld) { _grab[i] = false; RebaseGrabs(hands); }
+                else if (_grab[i] && (!h.GripHeld || !h.PoseValid || !Plugin.Cfg.PhysicalSteering.Value)) { _grab[i] = false; RebaseGrabs(hands); }
             }
 
             int grabbing = (_grab[0] ? 1 : 0) + (_grab[1] ? 1 : 0);
-            float max = Plugin.Cfg.SteeringMaxAngle.Value;
+            float max = Mathf.Clamp(Plugin.Cfg.SteeringMaxAngle.Value, 1f, 179f);
             if (grabbing > 0)
             {
                 float sum = 0;
@@ -160,7 +160,7 @@ namespace OnirismVR.Game
         /// <summary>Jetski / seascooter / snowmobile / bikes: grip with both hands and turn the bars.</summary>
         static void UpdateHandlebarVehicle(VRRig rig, XrRuntime xr, XrHandState[] hands)
         {
-            bool both = hands[0].GripHeld && hands[1].GripHeld && hands[0].PoseValid && hands[1].PoseValid;
+            bool both = Plugin.Cfg.PhysicalSteering.Value && hands[0].GripHeld && hands[1].GripHeld && hands[0].PoseValid && hands[1].PoseValid;
             if (both && !_bars) { VRHaptics.Grab(0); VRHaptics.Grab(1); }
             SetBars(both);
             float max = 1f;
@@ -213,7 +213,15 @@ namespace OnirismVR.Game
         public static bool VehicleMoveRotation(out Quaternion rot)
         {
             rot = Quaternion.identity;
-            return Current == Mode.Mech && VRGameplay.TryGetMoveRotation(out rot);
+            if (Current != Mode.Mech || !VRInputBridge.Active || VRManager.Instance.MenuMode) return false;
+            var hand = _rig?.Hands?[VRInputBridge.MoveHand];
+            if (Plugin.Cfg.PhysicalSteering.Value && hand != null && hand.GripHeld && hand.PoseValid)
+            {
+                var forward = _rig.Origin.rotation * (hand.AimRotation * Vector3.forward);
+                forward.y = 0;
+                if (forward.sqrMagnitude > 0.01f) { rot = Quaternion.LookRotation(forward); return true; }
+            }
+            return VRGameplay.TryGetMoveRotation(out rot);
         }
 
         static float TriggerThrottle(XrHandState[] hands) => Mathf.Clamp(hands[1].Trigger - hands[0].Trigger, -1f, 1f);
@@ -231,7 +239,7 @@ namespace OnirismVR.Game
         static void AttachCar(VehicleContainer v, VRRig rig)
         {
             _vehicle = v;
-            _angle = 0; _grab[0] = _grab[1] = false;
+            _steer = _angle = 0; _grab[0] = _grab[1] = false;
             if (_wheelRoot == null) CreateVisual();
             var pt = VRGameplay.Player.transform;
             var yaw = VRGameplay.SeatYaw(pt);
@@ -275,6 +283,13 @@ namespace OnirismVR.Game
                 _flightDir = Vector3.Slerp(_flightDir, target, 1f - Mathf.Exp(-6f * Time.deltaTime)).normalized;
             }
             _steer = Mathf.Clamp(hands[VRInputBridge.MoveHand].Stick.x, -1f, 1f);
+            if (_stickHeld && _plane.onGround)
+            {
+                Vector3 heading = Vector3.ProjectOnPlane(_plane.transform.forward, Vector3.up);
+                Vector3 target = Vector3.ProjectOnPlane(_flightDir, Vector3.up);
+                if (target.sqrMagnitude > 0.01f)
+                    _steer = Mathf.Clamp(Vector3.SignedAngle(heading, target, Vector3.up) / 35f, -1f, 1f);
+            }
             _throttle = TriggerThrottle(hands);
             // guide line: where the craft is heading (bright while you hold the stick)
             if (_guide == null)
@@ -285,7 +300,7 @@ namespace OnirismVR.Game
                 _guide.material = new Material(Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default"));
                 _guide.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            _guide.enabled = true;
+            _guide.enabled = h.PoseValid;
             var from = rig.ToWorldPoint(h.AimPosition + Vector3.up * rig.FloorOffset);
             _guide.SetPosition(0, from); _guide.SetPosition(1, from + _flightDir * (1.2f * rig.Scale));
             _guide.widthMultiplier = 0.006f * rig.Scale;
@@ -299,7 +314,7 @@ namespace OnirismVR.Game
         public static bool PlaneFlightRotation(VehiclePlaneContainer pc, out Quaternion rot)
         {
             rot = Quaternion.identity;
-            if (Current != Mode.Plane || pc != _plane || _flightDir.sqrMagnitude < 1e-4f) return false;
+            if (!VRInputBridge.Active || VRManager.Instance.MenuMode || Current != Mode.Plane || pc != _plane || _flightDir.sqrMagnitude < 1e-4f) return false;
             rot = Quaternion.LookRotation(_flightDir, Vector3.up);
             return true;
         }
@@ -310,7 +325,7 @@ namespace OnirismVR.Game
         {
             OverrideAxes = false;
             VRGameplay.LeftHandBusy = false;
-            bool both = hands[0].GripHeld && hands[1].GripHeld && hands[0].PoseValid && hands[1].PoseValid;
+            bool both = Plugin.Cfg.PhysicalSteering.Value && hands[0].GripHeld && hands[1].GripHeld && hands[0].PoseValid && hands[1].PoseValid;
             if (both && !_bars) { VRHaptics.Grab(0); VRHaptics.Grab(1); }
             SetBars(both);
             if (!both) return;
@@ -342,7 +357,7 @@ namespace OnirismVR.Game
         /// <summary>CarolController.Update postfix: handlebar steering for ride-on gadgets.</summary>
         public static void ApplyScooter(CarolController c)
         {
-            if (Current != Mode.Scooter || !_bars) return;
+            if (Current != Mode.Scooter || !_bars || !VRInputBridge.Active || VRManager.Instance.MenuMode) return;
             c.travelRotation = Quaternion.Euler(0, c.transform.eulerAngles.y, 0);
             c.axisX = _steer;
             c.axisY = _throttle;
@@ -360,8 +375,8 @@ namespace OnirismVR.Game
 
         public static void FilterCarMove(UnityStandardAssets.Vehicles.Car.CarController car, ref float steering, ref float accel, ref float footbrake)
         {
-            if (Current != Mode.Car || _vehicle == null || car.gameObject != _vehicle.gameObject) return;
-            if (_grab[0] || _grab[1]) steering = _steer;     // direct, unsmoothed wheel angle while held
+            if (!VRInputBridge.Active || VRManager.Instance.MenuMode || Current != Mode.Car || _vehicle == null || car.gameObject != _vehicle.gameObject) return;
+            if (_bars || _grab[0] || _grab[1]) steering = _steer;     // direct, unsmoothed wheel angle while held
         }
 
         public static bool HandOverride(int hand, out Pose pose)
@@ -374,6 +389,9 @@ namespace OnirismVR.Game
 
         public static void Release()
         {
+            if (_guide != null) _guide.enabled = false;
+            _stickHeld = false;
+            _steer = _throttle = 0;
             DetachCar(); _plane = null; _mechCar = null; _mechPlane = null; _turret = null; SetBars(false);
             Current = Mode.None; OverrideAxes = false; VRGameplay.LeftHandBusy = false;
         }
@@ -390,8 +408,10 @@ namespace OnirismVR.Game
         static string Describe0() =>
             $"mode={Current} style={CarStyle} steer={_steer:F2} throttle={_throttle:F2} wheelAngle={_angle:F0} grab=[{_grab[0]},{_grab[1]}] bars={_bars} flightDir={_flightDir} stickHeld={_stickHeld}";
 
+        static float _rimRadius;
         static void CreateVisual()
         {
+            _rimRadius = -1f;
             _wheelRoot = new GameObject("OnirismVR_SteeringWheel").transform;
             Object.DontDestroyOnLoad(_wheelRoot.gameObject);
             var mat = new Material(Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default"));
@@ -416,10 +436,14 @@ namespace OnirismVR.Game
             float s = _wheelRoot.lossyScale.x > 0 ? 1f / _wheelRoot.lossyScale.x : 1f;
             float r = radius * s;
             float rot = _angle * Mathf.Deg2Rad;
-            for (int i = 0; i < 49; i++)
+            if (_rimRadius != r)
             {
-                float a = i / 48f * Mathf.PI * 2f;
-                _rim.SetPosition(i, new Vector3(Mathf.Sin(a) * r, Mathf.Cos(a) * r, 0));
+                _rimRadius = r;
+                for (int i = 0; i < 49; i++)
+                {
+                    float a = i / 48f * Mathf.PI * 2f;
+                    _rim.SetPosition(i, new Vector3(Mathf.Sin(a) * r, Mathf.Cos(a) * r, 0));
+                }
             }
             _rim.widthMultiplier = 0.028f * radius / Mathf.Max(Plugin.Cfg.SteeringWheelRadius.Value, 0.01f);
             _spokes.SetPosition(0, Rot(new Vector3(-r, 0, 0), rot));

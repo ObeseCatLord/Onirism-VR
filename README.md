@@ -38,6 +38,9 @@ OnirismVR uses BepInEx, the Khronos OpenXR loader and AMD FidelityFX code. Devel
 Config: `BepInEx/config/com.onirismvr.vr.cfg` (resolution, turning, room scale, height, holsters, crosshair, gadgets, melee feel, UI, steering, performance). Most comfort options can also be changed in the headset (VR Settings).
 
 ## Controls (right-handed; `Comfort.LeftHanded` swaps the sticks)
+
+On Vive wands, touch to move or turn. Click the lower or upper edge for primary or secondary. Click the center for a stick click and slide while holding to sprint.
+
 | Input | Action |
 |---|---|
 | Left stick | Move (direction follows where you look; `HeadRelativeMovement = false` for the left controller) |
@@ -61,6 +64,8 @@ Config: `BepInEx/config/com.onirismvr.vr.cfg` (resolution, turning, room scale, 
 | Free hand grip at the **front of your belt** | Only with `Weapons.ManualReload` on (off by default: the game refills clips automatically): take a magazine and push it into the gun just in front of the grip to reload; an empty gun dry-clicks until you do |
 | **Climbing** (walls, ivy, monkey bars) | **Reach out and grip** a climbable surface to grab on (walking into it no longer starts a climb; Carol turns to the wall and snaps onto it as in the game). **Monkey bars**: reach up and grip near one (very generous: ~40 cm around your hand, grip held or let go up to ⅓ s earlier, so you can hold the grip while you jump); Carol hangs under the spot you grabbed. Walking or jumping under bars no longer grabs them by itself. Then **grip and pull** with either hand: pull down to climb up, sideways to traverse, hand-over-hand along monkey bars (movement follows the bar and keeps you centred under it; let go with both hands for ⅓ s to drop); Carol's hand stays on the hold you grabbed. Push away from the wall to let go; **pull up fast and let go to fling yourself upward** (`Comfort.ClimbFling`, `ClimbFlingStrength`) and catch the wall higher; A = the game's climbing leap / drop from bars. The stick still works when no hand grips (`Comfort.HandClimbing`) |
 | Right grip elsewhere | Ledge / monkey-bar grab (the game's Climb action; never sent while you're climbing) |
+| Hold the umbrella sideways across your view | Stand still with only the umbrella drawn to block. Once charged attacks are unlocked, hold its trigger to charge and release to attack. |
+| Map open | Move stick pans, weapon stick up/down zooms. |
 | Swing the umbrella | Physical melee: the tip must travel a real swing (~35 cm at speed) to hit, and swings are paced by the umbrella's own attack timing. It has a little weight (trails your hand slightly) |
 | Squat for real | Sneak; get very low → prone; stand up → back up. Works with a gun drawn too (the flat game forbids sneaking while aiming; VR allows it) |
 | Menu | Pause. **Hold 1.5 s** to recenter and recalibrate your height (stand straight) |
@@ -79,10 +84,10 @@ reference of the VR controls next to the panel) and recenter. Everything else li
 |---|---|
 | Kart, Jeep, Moon Rover, Tank, Mobile Drill, Hovercraft (Swamps, Polar Sea) | Virtual **steering wheel**: grip it with one or both hands and turn. Right trigger = throttle, left trigger = brake/reverse; left stick steers if no hand is on the wheel |
 | Snowmobile, Jetski-style rides | **Handlebars**: grip with both hands and turn them; triggers = throttle/brake |
-| Submarine, SeaScooter (and any plane-type craft) | **Point to steer**: hold right grip and point where you want to go (also up/down to dive or climb); release to hold course; triggers = throttle |
+| Submarine, SeaScooter (and any plane-type craft) | **Point to steer**: hold right grip and point where you want to go (also up/down to dive or climb); point left or right to taxi on the ground, release to hold course; triggers = throttle |
 | Scooter / board gadgets | **Handlebars** with both grips; your view turns with the ride |
 | Turrets on vehicles (hovercraft, jeep, rover, tank...) | Take the right hand off the wheel and **point it to aim**, A fires (with both hands on the wheel, the turret follows your head) |
-| Mechs / turret seats | Left stick walks, point the right controller to aim, trigger = primary, left trigger = secondary, A = jump |
+| Mechs / turret seats | Left stick walks. Hold left grip and point to steer the mech, point the right controller to aim, trigger = primary, left trigger = secondary, A = jump |
 | All | Left A/X enters and exits, right B toggles lights |
 
 

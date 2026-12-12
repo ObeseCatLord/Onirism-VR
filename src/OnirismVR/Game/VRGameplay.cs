@@ -342,7 +342,7 @@ namespace OnirismVR.Game
 
         static void HandleTurning(VRRig rig, XrHandState[] hands)
         {
-            if (hands == null || VRInputBridge.SuppressGameplay) return;
+            if (hands == null || !VRInputBridge.Active || VRInputBridge.SuppressGameplay || VRManager.Instance.MenuMode) return;
             float x = hands[VRInputBridge.WeaponHand].Stick.x;
             float delta = 0;
             if (Plugin.Cfg.SnapTurn.Value)

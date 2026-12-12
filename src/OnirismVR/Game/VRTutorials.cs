@@ -14,16 +14,16 @@ namespace OnirismVR.Game
     {
         static readonly Dictionary<string, Func<string>> Texts = new Dictionary<string, Func<string>>
         {
-            ["TutorialMapscreen"] = () => (VR.VRManager.Instance?.Xr?.Input?.SingleMenuButton == true ? "Hold the menu button for about a second, then let go," : "Press down hard on the right trackpad")
-                                          + " to open your map screen and view your current objectives",
-            ["TutorialMelee"] = () => "Reach over your left shoulder and grip to draw your umbrella (grip there again to put it back), then swing it at enemies. A swing has to be fast and long enough to hit. Draw it with the hand that has no gun to hold both: firing the gun puts the umbrella away",
+            ["TutorialMapscreen"] = () => (VR.VRManager.Instance?.Xr?.Input?.SingleMenuButton == true ? "Hold the menu button for about a second, then let go," : $"Press {Btn(W, B.Menu)}")
+                                          + " to open the map. Pan with the movement stick and zoom with the other stick",
+            ["TutorialMelee"] = () => "Reach over your left shoulder and grip to draw your umbrella (grip there again to put it back), then swing it at enemies. Stand still and hold it sideways to block. Once unlocked, hold the trigger to charge and release to strike. A swing has to be fast and long enough to hit. Draw it with the hand that has no gun to hold both: firing the gun puts the umbrella away",
             ["TutorialElixir"] = () => "Bring a free hand to your mouth and squeeze the grip to drink an elixir. Elixirs provide temporary buffs to you, they can be charged up by dealing damage",
             ["TutorialGadget"] = () => $"You can carry two Gadgets, from throwables to utility! Tap {Btn(M, B.Secondary)} to pick one (your left wrist shows it), then grip at the pouch on your chest (or pull your free hand's trigger) to take it, and throw it: let go mid-swing",
             ["TutorialAim"] = () => $"Grip at your left hip, right hip or right shoulder to draw a gun, point it and pull the trigger to shoot. Hold {Btn(W, B.Secondary)} or {Btn(M, B.Secondary)} to pick a gun into that hand",
             ["TutorialPickup"] = () => $"Press {Btn(M, B.Primary)} to pick up Toys, Items and interact with characters",
             ["TutorialDodgeRoll"] = () => $"Squeeze {Btn(M, B.Grip)} (away from your holsters and gun), tap {Btn(W, B.Secondary)} or push the right stick down to perform a Slide (a dash, standing still) and dodge enemy attacks",
             ["TutorialSneak"] = () => $"Crouch down in real life (or tap {Btn(W, B.StickClick)}) to Sneak around enemies",
-            ["TutorialSprint"] = () => $"Hold {Btn(M, B.StickClick)} (click the left stick in) to Sprint",
+            ["TutorialSprint"] = () => $"Hold {Btn(M, B.StickClick)} to sprint",
             ["TutorialLongjump"] = () => $"Press {Btn(W, B.Primary)} to jump during a sprint to do a long jump",
             ["TutorialHighjump"] = () => $"Press {Btn(W, B.Primary)} right after a slide ({Btn(M, B.Grip)}) to do a high jump",
             ["TutorialAirDash"] = () => $"Click {Btn(M, B.StickClick)} in the air to perform a Pixie Dash",
@@ -47,7 +47,7 @@ namespace OnirismVR.Game
                 $"{Mv(B.Primary)}: interact / pick up / quick melee   Walk around your room to move Carol\n" +
                 "<b>Weapons</b>\n" +
                 "Grip at left hip / right hip / right shoulder: draw or stow guns 1-3\n" +
-                "Grip over your left shoulder: umbrella (swing it; hold trigger to charge)\n" +
+                "Grip over your left shoulder: umbrella. Stand still and hold sideways to block. Hold trigger to charge\n" +
                 "Gun in one hand, umbrella in the other: both held, firing puts the umbrella away\n" +
                 $"Trigger: fire   Free hand gripping a gun's front: two-handed   Look through scopes to zoom\n" +
                 $"Hold {Wp(B.Secondary)} / {Mv(B.Secondary)}: weapon selector in that hand (point or stick left/right, let go)\n" +
@@ -60,7 +60,7 @@ namespace OnirismVR.Game
                 "<b>Other</b>\n" +
                 (VR.VRManager.Instance?.Xr?.Input?.SingleMenuButton == true
                     ? "Menu button: tap = pause, hold ~1 s and let go = map, hold 1.5 s = recenter + height\n"
-                    : $"Right trackpad press: map   {Mv(B.Menu)}: pause (hold: recenter + height)\n") +
+                    : $"{Wp(B.Menu)}: map   {Mv(B.Menu)}: pause (hold: recenter + height)\n") +
                 $"Cutscenes and the intro: {Wp(B.Secondary)} / {Mv(B.Secondary)} skips   Menus: laser + trigger, {Wp(B.Primary)} ok, {Wp(B.Secondary)} back\n" +
                 $"Jump while sprinting: long jump   Jump right after a slide: high jump   {Mv(B.StickClick)} in the air: Pixie Dash\n" +
                 "Glance at your wrists: health and gadgets (left), weapon and ammo (right)";

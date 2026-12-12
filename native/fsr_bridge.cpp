@@ -167,13 +167,22 @@ static void DestroyEye(Eye &e)
     e.rw = e.rh = e.ow = e.oh = 0;
 }
 
-static void WaitFence12(UINT64 v)
+static bool s_fenceFailed;
+
+static bool WaitFence12(UINT64 v)
 {
-    if (s_fence12->GetCompletedValue() >= v) return;
+    UINT64 completed = s_fence12->GetCompletedValue();
+    if (completed != UINT64_MAX && completed >= v) return true;
     HANDLE ev = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    s_fence12->SetEventOnCompletion(v, ev);
-    WaitForSingleObject(ev, 2000);
-    CloseHandle(ev);
+    bool ok = ev && SUCCEEDED(s_fence12->SetEventOnCompletion(v, ev))
+                 && WaitForSingleObject(ev, 2000) == WAIT_OBJECT_0;
+    if (ev) CloseHandle(ev);
+    completed = s_fence12->GetCompletedValue();
+    if (ok && completed != UINT64_MAX && completed >= v) return true;
+    // Keep in-flight resources alive and stop dispatches until a safe shutdown.
+    s_fenceFailed = true;
+    Err("FSR GPU fence did not complete");
+    return false;
 }
 
 static void Barrier(ID3D12GraphicsCommandList *l, ID3D12Resource *r, D3D12_RESOURCE_STATES from, D3D12_RESOURCE_STATES to)
@@ -194,14 +203,14 @@ struct FsrParams
 EXPORT int OVR_FsrEvaluate(int eyeIdx, ID3D11Texture2D *color, ID3D11Texture2D *depth, ID3D11Texture2D *mv, ID3D11Texture2D *reactive, ID3D11Texture2D *output,
                            const FsrParams *p)
 {
-    if (!s_dispatch || eyeIdx < 0 || eyeIdx > 1) return 0;
+    if (s_fenceFailed || !s_dispatch || eyeIdx < 0 || eyeIdx > 1) return 0;
     Eye &e = s_eye[eyeIdx];
     D3D11_TEXTURE2D_DESC cd, od; color->GetDesc(&cd); output->GetDesc(&od);
     uint32_t flags = FFX_UPSCALE_ENABLE_DEPTH_INVERTED | FFX_UPSCALE_ENABLE_AUTO_EXPOSURE | FFX_UPSCALE_ENABLE_NON_LINEAR_COLORSPACE;
     bool recreate = !e.ctx || e.rw != cd.Width || e.rh != cd.Height || e.ow != od.Width || e.oh != od.Height || e.flags != flags;
     if (recreate)
     {
-        WaitFence12(s_fenceValue);
+        if (!WaitFence12(s_fenceValue)) return 0;
         DestroyEye(e);
         ffxCreateBackendDX12Desc be = {};
         be.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12; be.device = s_dev12;
@@ -235,7 +244,7 @@ EXPORT int OVR_FsrEvaluate(int eyeIdx, ID3D11Texture2D *color, ID3D11Texture2D *
 
     // D3D12: FSR
     int ai = e.allocIdx = (e.allocIdx + 1) % 3;
-    WaitFence12(e.allocFence[ai]);
+    if (!WaitFence12(e.allocFence[ai])) return 0;
     e.alloc[ai]->Reset();
     e.list->Reset(e.alloc[ai], nullptr);
     const D3D12_RESOURCE_STATES SRV = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
@@ -287,6 +296,7 @@ EXPORT int OVR_FsrEvaluate(int eyeIdx, ID3D11Texture2D *color, ID3D11Texture2D *
 
 EXPORT void OVR_FsrShutdown()
 {
-    if (s_fence12) WaitFence12(s_fenceValue);
+    if (s_fence12 && !WaitFence12(s_fenceValue)) return;
+    s_fenceFailed = false;
     for (auto &e : s_eye) DestroyEye(e);
 }

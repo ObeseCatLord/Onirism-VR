@@ -149,7 +149,12 @@ namespace OnirismVR.Game
         static void GetAxis_Post(int playerNumber, IT type, ref float __result)
         {
             if (!VRActive || playerNumber != VRInputBridge.LocalPlayerNumber) return;
-            if (IsLookAxis(type) || type == IT.CycleWeaponAxis) { __result = 0f; return; }
+            if (type == IT.CycleWeaponAxis)
+            {
+                __result = VRInputBridge.Active ? VRInputBridge.Axis[(int)type] : 0f;
+                return;
+            }
+            if (IsLookAxis(type)) { __result = 0f; return; }
             if (!VRInputBridge.Active) return;
             if (VRVehicles.OverrideAxes && (type == IT.AxisX || type == IT.AxisY)) { __result = VRInputBridge.Axis[(int)type]; return; }
             float v = VRInputBridge.Axis[(int)type];
@@ -160,7 +165,8 @@ namespace OnirismVR.Game
         {
             if (!VRInputBridge.Applies(playerNumber)) return;
             if (Blocked(type)) { __result = false; return; }
-            __result |= VRInputBridge.Held[(int)type];
+            // A stationary guard is a held Dodge query only. A Down edge triggers a dodge.
+            __result |= VRInputBridge.Held[(int)type] || (type == IT.Dodge && VRInputBridge.GuardHeld);
         }
 
         static void GetInputDown_Post(int playerNumber, IT type, ref bool __result)
@@ -287,7 +293,8 @@ namespace OnirismVR.Game
         static void PlaneFixed_Pre(VehiclePlaneContainer __instance, out CamRot __state)
         {
             __state = default;
-            if (!VRActive || !VRVehicles.PlaneFlightRotation(__instance, out var rot)) return;
+            if (!VRActive || !VRVehicles.IsMine(__instance)) return;
+            if (!VRVehicles.PlaneFlightRotation(__instance, out var rot) && !VRVehicles.VehicleMoveRotation(out rot)) return;
             var cam = VRGameplay.Cam; if (cam == null) return;
             __state.t = cam.transform; __state.r = cam.transform.rotation;
             cam.transform.rotation = rot;

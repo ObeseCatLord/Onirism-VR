@@ -32,8 +32,8 @@ namespace OnirismVR.Game
                     return hand == 0 ? "Y" : "B";
                 case Btn.Trigger: return side + "T";
                 case Btn.Grip: return side + " Grip";
-                case Btn.StickClick: return side + "3";
-                case Btn.Menu: return index ? "L Pad" : "Menu";
+                case Btn.StickClick: return prof.Contains("htc/vive") ? side + " Pad Center" : side + "3";
+                case Btn.Menu: return index ? side + " Pad" : side + " Menu";
             }
             return "?";
         }

@@ -91,3 +91,19 @@ func TestFailedUpdateRestoresPlugin(t *testing.T) {
 		t.Fatalf("unneeded staging files left behind: %v", matches)
 	}
 }
+
+func TestRelocatedLaunchOptions(t *testing.T) {
+	current := "DXVK_HUD=1 gamescope -- %command% -novr"
+	old, err := launchOptions(current, "/Sam's old library/Onirism", "linux")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := launchOptions(old, "/new library/Onirism", "linux")
+	want, _ := launchOptions(current, "/new library/Onirism", "linux")
+	if err != nil || got != want {
+		t.Fatalf("relocation: %q, %v", got, err)
+	}
+	if _, err := launchOptions("bash /custom/vr-launch.sh %command%", "/new", "linux"); err == nil {
+		t.Fatal("unrecognized custom wrapper would be rewritten")
+	}
+}

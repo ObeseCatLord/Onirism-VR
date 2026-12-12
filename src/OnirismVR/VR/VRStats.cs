@@ -10,7 +10,7 @@ namespace OnirismVR.VR
         static readonly Stopwatch _sw = Stopwatch.StartNew();
         static double _waitMs, _renderMs, _frameStart;
         static int _frames, _rendered;
-        static float _nextLog = 10f, _nextDump = float.MaxValue;
+        static float _logStart = -1f, _nextDump = float.MaxValue;
         static double _t0;
         // stutter diagnostics: frame-to-frame time (xrWaitFrame returns), frames that missed the runtime's display period,
         // main-thread time per frame (after the wait), garbage collections
@@ -61,11 +61,12 @@ namespace OnirismVR.VR
         {
             _mainMs += _sw.Elapsed.TotalMilliseconds - _frameStart;
             float t = Time.realtimeSinceStartup;
-            if (t >= _nextLog && _frames > 0)
+            if (_logStart < 0f) _logStart = t;
+            float span = t - _logStart;
+            if (span >= 10f && _frames > 0)
             {
-                float span = 10f;
                 int gcs = System.GC.CollectionCount(0);
-                VRLog.Info($"VR stats: {_frames / span:F1} fps, {_rendered} stereo frames, avg xrWaitFrame {_waitMs / _frames:F2} ms, avg eye render (CPU) {_renderMs / Mathf.Max(1, _rendered):F2} ms, " +
+                VRLog.Info($"VR stats: {_frames / span:F1} fps, {_rendered} stereo frames, avg XR wait and input {_waitMs / _frames:F2} ms, avg eye render (CPU) {_renderMs / Mathf.Max(1, _rendered):F2} ms, " +
                            $"main thread {_mainMs / _frames:F2} ms/frame, worst frame {_worstMs:F1} ms, {_late} late frames (> 1.5x {_periodMs:F1} ms), {(_gcBase >= 0 ? gcs - _gcBase : 0)} GCs");
                 {
                     var sb = new System.Text.StringBuilder("VR stats: per frame:");
@@ -76,7 +77,7 @@ namespace OnirismVR.VR
                 }
                 var tm = XR.Native.TimingRead();
                 if (!double.IsNaN(tm.gpu)) VRLog.Info($"VR stats: rendering on the GPU {tm.gpu:F2} ms/frame (worst {tm.gpuMax:F1}), render thread {tm.rt:F2} ms/frame");
-                _frames = _rendered = _late = 0; _waitMs = _renderMs = _mainMs = _worstMs = 0; _nextLog = t + span; _gcBase = gcs;
+                _frames = _rendered = _late = 0; _waitMs = _renderMs = _mainMs = _worstMs = 0; _logStart = t; _gcBase = gcs;
             }
             if ((Plugin.Cfg.DebugDumpEyes.Value || _nextDump == 0f) && t >= _nextDump && stereo.Eyes[0] != null)
             {

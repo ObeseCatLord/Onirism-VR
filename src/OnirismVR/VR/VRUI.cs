@@ -201,6 +201,7 @@ namespace OnirismVR.VR
         /// <summary>VR stopped: canvases back to the screen, laser and cursor gone, the UI camera off (it drew every frame).</summary>
         public void RestoreAll()
         {
+            ClearHover();
             foreach (var kv in _captured)
             {
                 if (kv.Key == null) continue;
@@ -249,6 +250,7 @@ namespace OnirismVR.VR
             SetCursor(true, screen);
             if (h.TriggerDown) Game.VRHaptics.Tick(hi, 0.3f);
             UpdateLughHover(screen, hi);
+            if (es == null || _pedSystem != es) ClearHover();
             if (es == null) return;   // Lugh menus get the pointer through LughMouseInput
             if (_ped == null || _pedSystem != es) { _ped = new PointerEventData(es); _pedSystem = es; }
             _ped.Reset();
@@ -263,6 +265,7 @@ namespace OnirismVR.VR
             if (!ReferenceEquals(target, _isLughFor)) { _isLughFor = target; _isLughTarget = target != null && IsLugh(target); }   // once per element
             if (target != null && _isLughTarget)
             {
+                CancelPress();
                 if (target != _hover) { Game.VRHaptics.Tick(hi, 0.1f); _hover = target; }
                 return;
             }
@@ -307,7 +310,7 @@ namespace OnirismVR.VR
                     if (click == _pressed) ExecuteEvents.Execute(click, _ped, ExecuteEvents.pointerClickHandler);
                 }
                 if (_ped.pointerDrag != null) ExecuteEvents.Execute(_ped.pointerDrag, _ped, ExecuteEvents.endDragHandler);
-                _pressed = null; _ped.pointerPress = null; _ped.pointerDrag = null; _ped.dragging = false;
+                _pressed = null; _ped.pointerPress = null; _ped.rawPointerPress = null; _ped.pointerDrag = null; _ped.dragging = false;
             }
 
             // Scroll with the pointing hand's stick.
@@ -452,8 +455,21 @@ namespace OnirismVR.VR
             return default;
         }
 
+        void CancelPress()
+        {
+            if (_ped == null || (_pressed == null && _ped.pointerDrag == null)) return;
+            var pressed = _pressed;
+            var drag = _ped.pointerDrag;
+            _pressed = null;
+            _ped.pointerPress = _ped.rawPointerPress = _ped.pointerDrag = null;
+            _ped.dragging = false;
+            if (pressed != null) ExecuteEvents.Execute(pressed, _ped, ExecuteEvents.pointerUpHandler);
+            if (drag != null) ExecuteEvents.Execute(drag, _ped, ExecuteEvents.endDragHandler);
+        }
+
         void ClearHover()
         {
+            CancelPress();
             if (_hover != null && _ped != null) ExecuteEvents.ExecuteHierarchy(_hover, _ped, ExecuteEvents.pointerExitHandler);
             _hover = null;
         }

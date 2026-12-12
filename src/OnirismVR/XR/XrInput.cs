@@ -250,19 +250,30 @@ namespace OnirismVR.XR
             }
         }
 
+        // Latch the Vive click region until release so the thumb can slide to sprint.
+        readonly int[] _viveClick = new int[2];
+
+        void ClearActions()
+        {
+            GazeActive = false;
+            _viveClick[0] = _viveClick[1] = 0;
+            foreach (var h in Hands)
+            {
+                h.Trigger = h.Grip = 0;
+                h.Stick = Vector2.zero;
+                h.StickClick = h.Primary = h.Secondary = h.Menu = h.TriggerTouch = h.ThumbTouch = false;
+            }
+        }
+
         /// <summary>Main thread: sync actions and read button/axis state. Poses are located separately.</summary>
         public void Sync(ulong session, bool focused)
         {
             for (int i = 0; i < 2; i++) Hands[i].Roll();
-            if (!focused)
-            {
-                foreach (var h in Hands) { h.Trigger = h.Grip = 0; h.Stick = Vector2.zero; h.StickClick = h.Primary = h.Secondary = h.Menu = h.TriggerTouch = h.ThumbTouch = false; }
-                return;
-            }
+            if (!focused) { ClearActions(); return; }
             var active = new XrActiveActionSet { actionSet = _actionSet, subactionPath = 0 };
             var sync = new XrActionsSyncInfo { type = XrStructureType.ActionsSyncInfo, countActiveActionSets = 1, activeActionSets = &active };
             var r = XrNative.xrSyncActions(session, &sync);
-            if (r < 0) return;
+            if (r != 0) { ClearActions(); return; }
             if (_gazePose != 0)
             {
                 var ggi = new XrActionStateGetInfo { type = XrStructureType.ActionStateGetInfo, action = _gazePose, subactionPath = 0 };
@@ -282,8 +293,21 @@ namespace OnirismVR.XR
                 {
                     bool click = GetBool(session, _padClick, sub);
                     var pad = GetVec2(session, _pad, sub);
-                    h.Primary |= click && pad.y < 0f;
-                    h.Secondary |= click && pad.y >= 0f;
+                    if (InteractionProfile[i].Contains("htc/vive"))
+                    {
+                        if (!click) _viveClick[i] = 0;
+                        else if (_viveClick[i] == 0)
+                            _viveClick[i] = pad.sqrMagnitude < 0.09f ? 1 : pad.y < 0f ? 2 : 3;
+                        h.StickClick = _viveClick[i] == 1;
+                        h.Primary = _viveClick[i] == 2;
+                        h.Secondary = _viveClick[i] == 3;
+                        if (h.Primary || h.Secondary) h.Stick = Vector2.zero;
+                    }
+                    else
+                    {
+                        h.Primary |= click && pad.y < 0f;
+                        h.Secondary |= click && pad.y >= 0f;
+                    }
                 }
                 h.Menu = GetBool(session, _menu, sub);
                 h.TriggerTouch = GetBool(session, _triggerTouch, sub);
