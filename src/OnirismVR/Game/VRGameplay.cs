@@ -39,6 +39,7 @@ namespace OnirismVR.Game
         static float _menuHoldTime;
         // seated: origin stored relative to the seat/root
         static Vector3 _seatLocalOrigin; static float _seatLocalYaw; static Transform _seatParent;
+        static Transform _seatAnchor;
         // Seat frame = seat position + seat YAW only: vehicle pitch/roll (lean, bumps) never tilts your view or the wheel.
         public static Quaternion SeatYaw(Transform t) => Quaternion.Euler(0, t.eulerAngles.y, 0);
         static Vector3 SeatToWorld(Vector3 local) => _seatParent.position + SeatYaw(_seatParent) * local;
@@ -256,9 +257,10 @@ namespace OnirismVR.Game
             }
 
             // Entering/leaving a seat: switch between attached and free-roam origin handling.
-            if (seated != Seated)
+            if (seated != Seated || (seated && _seatAnchor != pt.parent))
             {
                 Seated = seated;
+                _seatAnchor = pt.parent;
                 if (seated)
                 {
                     _seatParent = pt;
@@ -267,6 +269,7 @@ namespace OnirismVR.Game
                     Vector3 eye = Inv != null && Inv.headBone != null ? Inv.headBone.transform.position : feet + Vector3.up * _carolEyeHeight;
                     var rot = Quaternion.Euler(0, yaw, 0);
                     Vector3 originPos = eye - rot * (rig.HeadLocal.position * rig.Scale) + pt.forward * (_carolEyeForward + Plugin.Cfg.HeadForwardOffset.Value * rig.Scale);
+                    if (CockpitControl.SeatEye(pt, out var cockpitEye)) originPos = cockpitEye - rot * (rig.HeadLocal.position * rig.Scale);
                     _seatLocalOrigin = WorldToSeat(originPos);
                     _seatLocalYaw = yaw - pt.eulerAngles.y;
                 }

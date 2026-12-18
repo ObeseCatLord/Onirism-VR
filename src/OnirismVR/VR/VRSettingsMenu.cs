@@ -267,7 +267,7 @@ namespace OnirismVR.VR
             _root.SetActive(false);
         }
 
-        const float HelpW = 860f, HelpH = 760f;
+        const float HelpW = 860f, HelpH = 860f;
         static Text _helpText;
     }
 }

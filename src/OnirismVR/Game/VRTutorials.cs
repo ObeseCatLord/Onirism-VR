@@ -57,6 +57,9 @@ namespace OnirismVR.Game
                 "Grip a free hand at your mouth: drink an elixir\n" +
                 "<b>Climbing</b>\n" +
                 $"Grip a wall or bar: grab, pull hand over hand, pull up fast + let go: fling   {Wp(B.Primary)}: let go\n" +
+                "<b>Riding</b>\n" +
+                "Mounts: move with sticks, point to aim. Vehicles: stick or grip to steer.\n" +
+                "Look to aim turrets or grip a small gun to point it. Trigger fires.\n" +
                 "<b>Other</b>\n" +
                 (VR.VRManager.Instance?.Xr?.Input?.SingleMenuButton == true
                     ? "Menu button: tap = pause, hold ~1 s and let go = map, hold 1.5 s = recenter + height\n"

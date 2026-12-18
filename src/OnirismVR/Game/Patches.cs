@@ -98,7 +98,7 @@ namespace OnirismVR.Game
             Patch(h, typeof(Weapon), "Update", prefix: nameof(WeaponUpdate_Pre));
             // --- vehicles ---
             Patch(h, typeof(UnityStandardAssets.Vehicles.Car.CarController), "Move", prefix: nameof(CarMove_Pre));
-            Patch(h, typeof(VehiclePlaneContainer), "FixedUpdate", prefix: nameof(PlaneFixed_Pre), postfix: nameof(PlaneFixed_Post));
+            Patch(h, typeof(VehiclePlaneContainer), "FixedUpdate", prefix: nameof(PlaneFixed_Pre), postfix: nameof(CarolMove_Post));
             // vehicle weapons / turrets aim with the right controller; mechs walk relative to the locomotion basis
             foreach (var vt in new[] { typeof(VehicleContainer), typeof(VehiclePlaneContainer) })
             {
@@ -232,7 +232,7 @@ namespace OnirismVR.Game
 
         // Movement relative to the left controller (or head): temporarily point the camera that way while
         // CarolController reads it, then restore.
-        struct CamRot { public Transform t; public Quaternion r; }
+        struct CamRot { public Transform t; public Quaternion r; public Vector3 position; public bool moved; }
 
         static void CarolMove_Pre(CarolController __instance, out CamRot __state)
         {
@@ -246,14 +246,15 @@ namespace OnirismVR.Game
 
         static void CarolMove_Post(CamRot __state)
         {
-            if (__state.t != null) __state.t.rotation = __state.r;
+            if (__state.t == null) return;
+            if (__state.moved) __state.t.SetPositionAndRotation(__state.position, __state.r);
+            else __state.t.rotation = __state.r;
         }
 
         static void CarolUpdate_Post(CarolController __instance, CamRot __state)
         {
             CarolMove_Post(__state);
             if (!VRActive || !IsLocal(__instance.player)) return;
-            VRVehicles.ApplyScooter(__instance);
             var cc = __instance.playerCameraCon;
             if (cc != null && cc.screenOverlay != null && cc.screenOverlay.enabled && Plugin.Cfg.DisableCameraFilters.Value)
                 cc.screenOverlay.enabled = false;
@@ -303,18 +304,19 @@ namespace OnirismVR.Game
         static void VehicleAim_Pre(MonoBehaviour __instance, out CamRot __state)
         {
             __state = default;
-            if (!VRActive || !VRVehicles.IsMine(__instance) || !VRVehicles.VehicleAimRotation(out var rot)) return;
+            if (!VRActive || !VRVehicles.IsMine(__instance) || !VRVehicles.AimRay(out var ray)) return;
             var cam = VRGameplay.Cam; if (cam == null) return;
             VehicleAimSwaps++;
             __state.t = cam.transform; __state.r = cam.transform.rotation;
-            cam.transform.rotation = rot;
+            __state.moved = true; __state.position = cam.transform.position;
+            cam.transform.SetPositionAndRotation(ray.origin, Quaternion.LookRotation(ray.direction));
         }
 
         static void VehicleShot_Post(MonoBehaviour __instance)
         {
             if (!VRActive || !VRVehicles.IsMine(__instance)) return;
             VehicleShots++;
-            VRHaptics.Fire(VRInputBridge.WeaponHand, null);
+            VRHaptics.Fire(VRVehicles.GunHand, null);
         }
 
         static void VehicleMove_Pre(MonoBehaviour __instance, out CamRot __state)
@@ -324,11 +326,6 @@ namespace OnirismVR.Game
             var cam = VRGameplay.Cam; if (cam == null) return;
             __state.t = cam.transform; __state.r = cam.transform.rotation;
             cam.transform.rotation = rot;
-        }
-
-        static void PlaneFixed_Post(CamRot __state)
-        {
-            if (__state.t != null) __state.t.rotation = __state.r;
         }
 
         static void EndInitProjectile_Post(Entity player, Weapon weapon, Projectile projectileInstance)

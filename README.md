@@ -1,6 +1,6 @@
 # Onirism VR
 
-A BepInEx plugin that turns Onirism into a full first-person VR game over OpenXR (Direct3D 11, with Proton support on Linux). It is very much not done yet, need to do more testing for things like vehicles.
+A BepInEx plugin that turns Onirism into a full first-person VR game over OpenXR (Direct3D 11, with Proton support on Linux). This is an experimental release. Vehicle controls and cockpit placement still need testing in a headset.
 
 ## Install
 
@@ -33,7 +33,7 @@ Check `BepInEx/LogOutput.log` for startup and rendering errors. Set `ONIRISMVR_D
 
 To build from source, put this checkout one directory below the game installation and run `dotnet build -c Release src/OnirismVR` from the checkout. Use `-p:GameDir=/path/to/Onirism` for a checkout elsewhere. The build deploys into BepInEx unless you pass `-p:NoDeploy=true`.
 
-OnirismVR uses BepInEx, the Khronos OpenXR loader and AMD FidelityFX code. Development used AI coding assistance, including Claude and Codex. The first release's performance review used GPT-6.2 Astra.
+OnirismVR uses BepInEx, the Khronos OpenXR loader and AMD FidelityFX code. Development used AI coding assistance, including Claude and Codex. The first release’s performance review used GPT-6.2 Astra. The Ecto cabin uses AI-generated trim artwork. The [cockpit audit tool](tools/vehicle-audit/) builds previews locally from your installed game.
 
 Config: `BepInEx/config/com.onirismvr.vr.cfg` (resolution, turning, room scale, height, holsters, crosshair, gadgets, melee feel, UI, steering, performance). Most comfort options can also be changed in the headset (VR Settings).
 
@@ -79,15 +79,27 @@ real-crouch posture, climbing (stick / hands / hands + fling), two-handed rifles
 haptics (off/50/100/150%), left-handed, cutscenes on a screen, effects (VR / Low / Game), foveated rendering, **Controls** (a full
 reference of the VR controls next to the panel) and recenter. Everything else lives in the config file.
 
-**Vehicles** (every vehicle type in the game; detected automatically when you take the driver's seat)
+**Mounts and vehicles**
+
+Horses use the sticks and buttons. Point the weapon hand to aim the crosshair. Gripping or moving your hands never steers a horse. Stick steering is always available. On supported vehicles, grip the visible cockpit controls to steer. Set `Vehicles.PhysicalSteering = false` to use stick steering only.
+
+On vehicles with a suitable cockpit screen or dashboard, look there for a health bar, numeric HP and weapon readiness. Guns with a cooldown show the time until the next shot. The motorcycle, Buzzard and prototype plane have separate health, compass and speed dials. The pirate ship’s brass compass includes a hull health bar. The drill uses the full inset display. The Mantas, BubbleJet, mechs, submarine, Sea Scooter and Corpo snowmobile have digital readouts and illuminated level bars. The Reaper and Corpo snowmobile show health, speed and heading on a single screen. The Ecto-1 has a dual-scale horizontal speedometer behind the steering wheel. The yellow hovercraft has fixed health and speed gauges on either side of the wheel. Vehicles without a display keep the standard HUD.
+
 | Vehicle | Control |
 |---|---|
-| Kart, Jeep, Moon Rover, Tank, Mobile Drill, Hovercraft (Swamps, Polar Sea) | Virtual **steering wheel**: grip it with one or both hands and turn. Right trigger = throttle, left trigger = brake/reverse; left stick steers if no hand is on the wheel |
-| Snowmobile, Jetski-style rides | **Handlebars**: grip with both hands and turn them; triggers = throttle/brake |
-| Submarine, SeaScooter (and any plane-type craft) | **Point to steer**: hold right grip and point where you want to go (also up/down to dive or climb); point left or right to taxi on the ground, release to hold course; triggers = throttle |
-| Scooter / board gadgets | **Handlebars** with both grips; your view turns with the ride |
-| Turrets on vehicles (hovercraft, jeep, rover, tank...) | Take the right hand off the wheel and **point it to aim**, A fires (with both hands on the wheel, the turret follows your head) |
-| Mechs / turret seats | Left stick walks. Hold left grip and point to steer the mech, point the right controller to aim, trigger = primary, left trigger = secondary, A = jump |
+| Horses | Left stick moves, right stick turns, triggers use the mount’s attacks, right A jumps. |
+| Karts, Jeep, Moon Rover, Mobile Drill, hovercraft, snowmobiles, bumper car, pirate ship, road roller and Ecto-1 | Grip the left or right side of the wheel with the corresponding hand and turn. Both hands work together. Right trigger accelerates and left trigger brakes or reverses. |
+| Jet Ski, motorcycle and Duck Pedalo | Grip either handle or both. Pull the right handle toward you to turn right. Release to steer with the stick. |
+| Tank and vehicles without a mapped control | Steer with the movement stick. |
+| Buzzard, Cessna, prototype plane and both Mantas | Grip the cockpit stick with either hand. Pull to climb, push to dive, move sideways to bank and twist to yaw or taxi. Release for thumbstick control. |
+| BubbleJet | Grip the center stick. Push forward to drive and pull back to reverse. Tilt sideways or twist to steer. Triggers override travel. |
+| SeaScooter | Grip the handles. Push left and pull right to turn right, or reverse the motion to turn left. Lift to ascend and lower to dive. Move both forward or back for thrust. Triggers override thrust. |
+| Submarine | Use the movement stick to turn and climb or dive. Triggers adjust throttle. |
+| Vehicle weapons | Look to aim swivel guns. Fixed guns fire along the barrel. Press A to fire. |
+| Small mounted guns | Look to aim, or grip the gun with either hand to point it. Release to resume head aim. Pull the trigger to fire. |
+| Large seated turrets and deployed artillery | Look to aim and pull the weapon-hand trigger to fire. |
+| Crab Mech and Exomech | Push or pull both handles to walk. Push left and pull right to turn right. Lift to jump and press down to stop. Release for thumbstick movement. Triggers operate weapons. |
+| Other mechs | Left stick walks. Hold left grip and point to steer the mech, point the right controller to aim, trigger = primary, left trigger = secondary, A = jump |
 | All | Left A/X enters and exits, right B toggles lights |
 
 

@@ -37,7 +37,7 @@ Substitute your platform's executable name for `onirism-vr-installer`.
 ```text
 onirism-vr-installer status
 onirism-vr-installer install --yes --game "/path/to/Onirism"
-onirism-vr-installer install --package Onirism-VR-v0.1.0.zip --no-steam-setup
+onirism-vr-installer install --package Onirism-VR-v0.2.0.zip --no-steam-setup
 onirism-vr-installer setup
 ```
 

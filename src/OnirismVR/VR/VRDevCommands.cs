@@ -255,6 +255,13 @@ namespace OnirismVR.VR
                     return sb.ToString(); }
                 case "floorjump": XR.VRDebugInput.FloorJump += F(arg); return $"raw tracking height offset {XR.VRDebugInput.FloorJump:F2}, floor offset {VRManager.Instance.Rig.FloorOffset:F3}, eye height {VRGameplay.PlayerEyeHeight:F2}, scale {VRManager.Instance.Rig.Scale:F3}";
                 // ---- world helpers
+                case "seatinfo":
+                {
+                    var p = VRGameplay.Player;
+                    if (!p) return "no player";
+                    var seat = p.transform.parent;
+                    return $"parent={seat?.name} root={p.transform.root.name} cam={VRGameplay.Cam?.vehicle?.name} mode={VRVehicles.Current}";
+                }
                 case "vehicles": return Vehicles();
                 case "vehscan": return VehScan();
                 case "ride": return Ride(arg);

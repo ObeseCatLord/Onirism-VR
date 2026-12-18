@@ -1,0 +1,152 @@
+{
+  "BubbleJet": [
+    "sharedassets21.assets",
+    3300,
+    3036
+  ],
+  "Bumper_car": [
+    "sharedassets48.assets",
+    737,
+    3036
+  ],
+  "Buzzard_plane": [
+    "sharedassets21.assets",
+    3155,
+    577
+  ],
+  "Cessna_Plane": [
+    "sharedassets94.assets",
+    1534,
+    577
+  ],
+  "Crabmech": [
+    "resources.assets",
+    21206,
+    3036
+  ],
+  "DuckyPedalo": [
+    "sharedassets94.assets",
+    4856,
+    3036
+  ],
+  "Ecto1_Drivable": [
+    "level7",
+    17764,
+    3036
+  ],
+  "Exomech": [
+    "resources.assets",
+    12411,
+    3036
+  ],
+  "Hovercraft_Artic": [
+    "sharedassets15.assets",
+    2405,
+    3036
+  ],
+  "Hovercraft_Boat": [
+    "sharedassets9.assets",
+    862,
+    3036
+  ],
+  "Jeep_car": [
+    "sharedassets19.assets",
+    622,
+    3036
+  ],
+  "Jetski_Red": [
+    "sharedassets94.assets",
+    4903,
+    3036
+  ],
+  "Kart": [
+    "sharedassets10.assets",
+    876,
+    3036
+  ],
+  "Kart_crystal": [
+    "sharedassets94.assets",
+    5430,
+    3036
+  ],
+  "Manta_Plane": [
+    "sharedassets78.assets",
+    275,
+    577
+  ],
+  "Manta_Plane_Blue": [
+    "sharedassets78.assets",
+    234,
+    577
+  ],
+  "Mobile_Drill": [
+    "sharedassets7.assets",
+    12884,
+    3036
+  ],
+  "Moon_Rover": [
+    "sharedassets30.assets",
+    994,
+    3036
+  ],
+  "MotorCycle": [
+    "sharedassets7.assets",
+    8664,
+    3036
+  ],
+  "PirateshipPod": [
+    "sharedassets48.assets",
+    893,
+    3036
+  ],
+  "Plane_prototype": [
+    "sharedassets16.assets",
+    402,
+    577
+  ],
+  "Reaper_Mech": [
+    "sharedassets13.assets",
+    1659,
+    3036
+  ],
+  "RoadRoller": [
+    "sharedassets9.assets",
+    1088,
+    3036
+  ],
+  "SeaScooter": [
+    "sharedassets94.assets",
+    4406,
+    577
+  ],
+  "Snowmobile": [
+    "sharedassets12.assets",
+    1491,
+    3036
+  ],
+  "Snowmobile_Corpo": [
+    "level14",
+    1159,
+    3036
+  ],
+  "Submarine": [
+    "sharedassets94.assets",
+    4927,
+    577
+  ],
+  "Tank": [
+    "level12",
+    7827,
+    3036
+  ],
+  "Tank_Halloween_Charriot": [
+    "sharedassets7.assets",
+    9068,
+    3036
+  ],
+  "Tank_Raygun": [
+    "level91",
+    2178,
+    3036
+  ]
+}

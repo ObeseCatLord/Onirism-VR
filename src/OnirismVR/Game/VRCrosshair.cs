@@ -31,10 +31,11 @@ namespace OnirismVR.Game
             Track();
             Ray ray;
             Path path = null;
-            if (VRGameplay.MuzzleAiming) { ray = VRWeapons.MuzzleRay; path = CurrentPath(); }
-            else if (VRVehicles.Current != VRVehicles.Mode.None && VRVehicles.VehicleAimRotation(out var rot) && VRGameplay.Cam != null)
-                ray = new Ray(VRGameplay.Cam.transform.position, rot * Vector3.forward);   // the game fires turrets along the camera ray
-            else { Hide(); return; }
+            if (!VRVehicles.AimRay(out ray))
+            {
+                if (!VRGameplay.MuzzleAiming) { Hide(); return; }
+                ray = VRWeapons.MuzzleRay; path = CurrentPath();
+            }
 
             if (_root == null) Create();
             var hud = VRGameplay.Player != null ? VRGameplay.Player.hud : null;

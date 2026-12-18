@@ -34,7 +34,7 @@ namespace OnirismVR
         public ConfigEntry<bool> MenusOnScreen, CutscenesOnScreen, MainMenu3D;
         // Vehicles
         public ConfigEntry<bool> PhysicalSteering;
-        public ConfigEntry<float> SteeringWheelRadius, SteeringMaxAngle;
+        public ConfigEntry<float> SteeringMaxAngle;
 
         public VRConfig(ConfigFile cfg)
         {
@@ -117,8 +117,7 @@ namespace OnirismVR
             WristHud = cfg.Bind("UI", "WristHud", true, "Health and gadgets on your left wrist, weapon and ammo on your right wrist (glance at them), instead of on the floating HUD.");
             HudWidth = cfg.Bind("UI", "HudWidth", 1.9f, "Width of the in-game HUD panel (m).");
 
-            PhysicalSteering = cfg.Bind("Vehicles", "PhysicalSteering", true, "Grab the virtual steering wheel/handlebars with both hands to steer.");
-            SteeringWheelRadius = cfg.Bind("Vehicles", "SteeringWheelRadius", 0.19f, "Steering wheel radius (m).");
+            PhysicalSteering = cfg.Bind("Vehicles", "PhysicalSteering", true, "Grip an existing wheel, handlebar or flight stick to steer.");
             SteeringMaxAngle = cfg.Bind("Vehicles", "SteeringMaxAngle", 120f, "Wheel rotation (deg) for full lock.");
         }
     }

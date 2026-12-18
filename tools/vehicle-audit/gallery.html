@@ -1,0 +1,16 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Vehicle contact sheets • Onirism VR</title>
+<style>
+body{background:#091118;color:#edf4f8;font:16px system-ui;margin:4vw}h1{margin-bottom:6px}p{color:#a7bccc}a{color:#66f5d1;text-decoration:none}a:hover{text-decoration:underline}select,button{font:inherit;background:#203340;color:white;padding:8px;border-radius:6px;border:none}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:20px;margin-top:24px}article{border-radius:10px;background:#16242e;padding:15px}img{display:block;width:100%;margin:12px 0}small{float:right;color:#ffc373}header{max-width:940px}h2{font-size:20px;margin:0}
+</style>
+<header><a href="index.html">ONIRISM VR　 /　Open interactive viewer ↗</a><h1>Vehicle inspection gallery</h1>
+<p>Local model renders with estimated eye positions and sample instruments. Open a screenshot at full size or select a vehicle to try its controls.</p>
+<select aria-label="Control scheme" id="filter"><option value="">All controls</option><option value="Wheel">Grabbable wheel</option><option value="Bars">Handlebars</option><option value="Stick">Stick steering</option><option value="FlightStick">Flight sticks</option><option value="Flight">Flight</option><option value="Mech">Mechs</option></select>　<label><input id="dash" type="checkbox"> Displays only</label>　<span id="count"></span></header>
+<main></main><script src=catalog.js></script><script src=panels.js></script><script>
+function show(){
+ let mode=document.querySelector('select').value;
+ let rows=spec.vehicles.filter(v=>(!mode||mode===v.mode)&&(!document.querySelector('input').checked||panels.includes(v.id))).sort((a,b)=>panels.includes(b.id)-panels.includes(a.id));
+ document.querySelector('#count').textContent=rows.length+' vehicles';
+ document.querySelector('main').innerHTML=rows.map(({id,mode})=>'<article><small>'+mode+'</small><h2>'+id.replaceAll('_',' ')+'</h2><a href="screenshots/'+id+'.png"><img loading="lazy" alt="'+id+' preview" src="screenshots/'+id+'.png"></a><a href="index.html#'+id+'">Inspect in 3D ↗</a>'+(panels.includes(id)?'　<a href="screenshots/'+id+'-panel.png">Display detail ↗</a>':'')+'</article>').join('')
+}
+document.onchange=show;show()
+</script></html>

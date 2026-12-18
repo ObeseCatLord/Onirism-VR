@@ -130,13 +130,12 @@ namespace OnirismVR.Game
                     Set(IT.DialogueTextSkip, wp.Primary);
                     _climbGrip = false;
                 }
-                else if (VRVehicles.Current == VRVehicles.Mode.Mech || VRVehicles.Current == VRVehicles.Mode.Turret)
+                else if (VRVehicles.Current == VRVehicles.Mode.Mech || VRVehicles.Current == VRVehicles.Mode.Turret || VRVehicles.Current == VRVehicles.Mode.Mount)
                 {
-                    // Mechs / turret seats: point right controller to aim, trigger = primary, left trigger = secondary
-                    // (mech), A = jump (mech), B = lights; left stick walks (mech); left A exits.
-                    Set(IT.Fire, wp.TriggerHeld);
-                    Set(IT.WeaponToggle, mv.TriggerHeld);
-                    Set(IT.Jump, wp.Primary);
+                    // Keep stick locomotion independent of aim. A grabbed gun follows the gripping hand.
+                    Set(IT.Fire, hands[VRVehicles.GunHand].TriggerHeld);
+                    Set(IT.WeaponToggle, hands[1 - VRVehicles.GunHand].TriggerHeld);
+                    Set(IT.Jump, wp.Primary || TwinControls.Jump);
                     Set(IT.Zoom, wp.Secondary);
                     Set(IT.Sprint, mv.StickClick);
                     _climbGrip = false;
@@ -147,13 +146,6 @@ namespace OnirismVR.Game
                     // Grips steer and triggers drive: A fires turrets / vehicle weapons, B toggles lights.
                     Set(IT.Fire, wp.Primary);
                     Set(IT.Zoom, wp.Secondary);
-                    _climbGrip = false;
-                }
-                else if (VRVehicles.Current == VRVehicles.Mode.Scooter && mv.GripHeld && wp.GripHeld &&
-                         mv.PoseValid && wp.PoseValid && Plugin.Cfg.PhysicalSteering.Value)
-                {
-                    // Both grips belong to the handlebars. Keep jump and interact available.
-                    Set(IT.Jump, wp.Primary);
                     _climbGrip = false;
                 }
                 else if (!SuppressGameplay)

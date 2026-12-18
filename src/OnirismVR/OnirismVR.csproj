@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup><EmbeddedResource Include="Game/Cockpits.csv" LogicalName="Cockpits.csv" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Game/*.bin;Game/*.uv;Game/Surface*.png;Game/Surfaces.txt;Game/EctoTrim.jpg;Game/Fittings.csv" LogicalName="%(Filename)%(Extension)" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Game/Dials/*.png" LogicalName="Dials.%(Filename)%(Extension)" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Game/Instruments.csv" LogicalName="Instruments.csv" /></ItemGroup>
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>OnirismVR</AssemblyName>
