@@ -46,6 +46,7 @@ for file in sorted(root.glob('*.bin')):
     assert offset==len(buf)
     file.with_suffix('.uv').write_bytes(uv.tobytes())
 colors.update(r[5].lower() for r in csv.reader((root/'Fittings.csv').open()))
+colors.update(r[2].lower() for r in csv.reader((root/'Trims.csv').open()) if len(r)>3)
 colors=sorted(colors)
 assert len(colors)<=32
 (root/'Surfaces.txt').write_text('\n'.join(colors)+'\n')

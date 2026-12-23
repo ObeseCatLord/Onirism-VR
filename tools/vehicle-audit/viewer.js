@@ -78,8 +78,8 @@ async function receive(s){
   finish=new T.MeshStandardMaterial({map,normalMap:loadMap('Normal'),metalnessMap:metal,roughnessMap:metal,metalness:1,roughness:1,side:T.DoubleSide});
   return finish
  }
- function add(name,[x,y,z],pitch=0){
-  const p={...spec.assets[name],placement:new T.Matrix4().makeTranslation(x,y,z).multiply(new T.Matrix4().makeRotationX(pitch*d))};
+ function add(name,[x,y,z],pitch=0,tint=kit?.color,turns=false){
+  const p={turns,...spec.assets[name],placement:new T.Matrix4().makeTranslation(x,y,z).multiply(new T.Matrix4().makeRotationX(pitch*d))};
   data.parts.push(p);
   p.coords=new Float32Array(bytes(p.uv).buffer);
   for(const [ind,k] of p.groups){
@@ -93,7 +93,7 @@ async function receive(s){
     continue
    }
    mats[k]=surfaces();
-   const tile=spec.assets.tiles.indexOf(k==='ff00ff'?kit.color.toLowerCase():k);
+   const tile=spec.assets.tiles.indexOf(k==='ff00ff'?tint.toLowerCase():k);
    if(tile<0)throw Error('Unknown material '+k);
    for(const i of new Set(new Uint32Array(bytes(ind).buffer))){
     p.coords[2*i]=(p.coords[2*i]+tile%8)/8;
@@ -109,6 +109,13 @@ async function receive(s){
    for(const part of [kit.style==='Single'?(vehicle.id==='BubbleJet'?'JetSocket':'MantaSocket'):'StickSocket','PilotGrip'])add(part,[x*sign,y,z])
   }
  }
+ const steer0=vehicle.control,column=steer0&&data.parts.find(p=>p.name===steer0[0]&&(!steer0[1]||bytes(p.v).length===12*steer0[1]));
+ for(const t of vehicle.trims){
+  if(!t.turns)add(t.name,[0,0,0],0,t.color);
+  else if(column)add(t.name,V(...steer0.slice(5,8)).applyMatrix4(column.placement||seatSpace.clone().multiply(matrix(column.m))).toArray(),steer0[4],t.color,true)
+ }
+ for(const p of vehicle.pedals)if(p.name)add(p.name,p.pos,0,p.color);
+ const hub=[];
  for(let p of data.parts){
   let mat=mirror.clone().multiply(p.placement||seatSpace.clone().multiply(matrix(p.m)));
   let verts=new T.BufferAttribute(new Float32Array(bytes(p.v).buffer),3);
@@ -148,11 +155,13 @@ async function receive(s){
     mesh.material=new T.MeshBasicMaterial({side:T.DoubleSide});
     pending.push(new Promise((resolve,reject)=>{mesh.material.map=loader.load(spec.assets.drill,resolve,undefined,reject);mesh.material.map.colorSpace=T.SRGBColorSpace}))
    }
+   if(p.turns){hub.push(mesh);mesh.userData.base=mat.clone()}
    if(twin)twin.parts.push(mesh);
    if(target){wheel.parts.push(mesh);mesh.material=mesh.material.clone()}
    mesh.matrixAutoUpdate=false;mesh.matrix.copy(mat);model.add(mesh)
   }
  }
+ if(wheel)wheel.hub=hub;
  model.updateMatrixWorld(true);let b=new T.Box3().setFromObject(model);ext.center=b.getCenter(V());ext.radius=b.getSize(V()).length()*.5;
  $('title').textContent=nameOf(vehicle);
  await Promise.all(pending);if(+idx!==epoch)return;
@@ -265,6 +274,7 @@ function steer(){
   if(dash&&active.name===vehicle.control[0]&&!w.end){
    dash.matrixAutoUpdate=false;dash.matrix.copy(w.rotation);dash.matrixWorldNeedsUpdate=true
   }
+  for(const m of w.hub){m.matrix.multiplyMatrices(w.rotation,m.userData.base);m.matrixWorldNeedsUpdate=true}
   if(!w.end)for(let m of w.parts){m.matrix.multiplyMatrices(w.rotation,w.mat);m.matrixWorldNeedsUpdate=true}
   else{
    let local=w.mat.clone().invert().multiply(w.rotation).multiply(w.mat);

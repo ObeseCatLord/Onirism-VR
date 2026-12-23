@@ -103,7 +103,7 @@ try {
  assert.equal(await page.evaluate(()=>twins.length),0);
  const digitalIds=['Manta_Plane','Manta_Plane_Blue','BubbleJet','Submarine','SeaScooter','Reaper_Mech','Crabmech','Exomech','Snowmobile_Corpo'];
  assert(await page.evaluate(ids=>ids.every(id=>list.find(v=>v.id===id).dials.every(d=>d.digital)),digitalIds));
- assert(await page.evaluate(()=>list.find(v=>v.id==='Hovercraft_Boat').dials.every(d=>d.name==='Plane005')));
+ assert(await page.evaluate(()=>list.find(v=>v.id==='Hovercraft_Boat').dials.every(d=>d.name==='BoatPanel')));
  for(const id of ['Manta_Plane','Crabmech','Ecto1_Drivable']){
   await page.selectOption('#pick',id);await page.waitForFunction(()=>window.ready);
   assert(await page.evaluate(()=>{
@@ -114,6 +114,17 @@ try {
    })
   }),id)
  }
+ for(const id of ['Kart','RoadRoller','PirateshipPod','Hovercraft_Boat','Bumper_car','Snowmobile_Corpo']){
+  await page.selectOption('#pick',id);await page.waitForFunction(()=>window.ready);
+  assert(await page.evaluate(()=>{
+   const rest=wheel.hub.map(m=>m.matrix.clone());
+   $('turn').value=20;steer();
+   const turned=wheel.hub.every((m,i)=>!m.matrix.equals(rest[i])&&V().setFromMatrixPosition(m.matrix).distanceTo(wheel.position)<1e-5);
+   reset();return rest.length>0&&turned&&wheel.hub.every((m,i)=>m.matrix.equals(rest[i]))
+  }),id);
+ }
+ assert(await page.evaluate(()=>list.every(v=>v.trims.every(t=>spec.assets[t.name]))));
+ assert(await page.evaluate(()=>list.every(v=>v.pedals.every(p=>!p.name||spec.assets[p.name]))));
  await page.selectOption('#pick','Tank');
  await page.waitForFunction(()=>window.ready);
  assert(await page.isDisabled('#turn'));

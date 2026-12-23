@@ -322,7 +322,9 @@ namespace OnirismVR.Game
             var hands = rig.Hands;
             if (hands == null) return;
 
-            if (!VRGameplay.Seated) { TurnBodyTowardHead(rig); AlignSpineToHead(rig); }
+            if (!VRGameplay.Seated) TurnBodyTowardHead(rig);
+            AlignSpineToHead(rig);   // seated too: the driving poses lean the chest into your view
+            if (VRGameplay.Seated) VRFeet.Update();
 
             for (int i = 0; i < 2; i++)
             {
@@ -372,18 +374,21 @@ namespace OnirismVR.Game
             _neckFromEye = new Vector3(0, -0.19f * s0, -0.05f * s0);   // until measured on a neutral pose
         }
 
+        /// <summary>How far the hips were moved from the game's seated pose this frame.</summary>
+        public static Vector3 SeatSlide { get; private set; }
         static float _neckMeasuredFor = -1f;
         static void MeasureNeck()
         {
-            _neckMeasuredFor = VRGameplay.CarolEyeHeight;
             // neck relative to the first-person eye point, in Carol's frame, measured on the bind pose; outfits with odd
-            // rigs are clamped to a sane range (a little behind and below the eyes)
+            // rigs, or a pose that was not neutral after all, keep the default (a little behind and below the eyes)
             var pt = VRGameplay.Player.transform;
             float s = pt.lossyScale.y;
             var local = pt.InverseTransformPoint(_neck.position) * s;   // world-scale offset in Carol's yaw frame
             var eye = new Vector3(0, VRGameplay.CarolEyeHeight, VRGameplay.CarolEyeForward);
             var d = local - eye;
-            _neckFromEye = new Vector3(0, Mathf.Clamp(d.y, -0.28f * s, -0.08f * s), Mathf.Clamp(d.z, -0.12f * s, 0.03f * s));
+            if (d.y < -0.28f * s || d.y > -0.08f * s || d.z < -0.12f * s || d.z > 0.03f * s) return;   // try again later
+            _neckMeasuredFor = VRGameplay.CarolEyeHeight;
+            _neckFromEye = new Vector3(0, d.y, d.z);
             SpineInfo = $"spine=[{string.Join(",", _spine.ConvertAll(t => t.name))}] neck={N(_neck)} neckFromEye={_neckFromEye}";
             VRLog.Info("Spine: " + SpineInfo);
         }
@@ -422,6 +427,19 @@ namespace OnirismVR.Game
                 var b = _spine[i];
                 // rotate about the joint so the remaining chain swings toward the target
                 b.rotation = Quaternion.AngleAxis(ang, axis) * b.rotation;
+            }
+            // In a seat the eyes are fixed by the cockpit: slide the hips by whatever bending could not cover, so the
+            // chest never ends up in front of your eyes. Never lift them: a head above the neck blocks nothing, and hips off
+            // the seat cannot reach the pedals. The feet are placed afterwards.
+            var hips = root.parent;
+            if (VRGameplay.Seated && hips != null && hips != pt)
+            {
+                var cabin = VRGameplay.Cabin;
+                var shift = Quaternion.Inverse(cabin) * (target - _neck.position); shift.y = Mathf.Min(shift.y, 0.03f * pt.lossyScale.y);
+                // With pedals to reach, only as far back as VRFeet allows for.
+                if (VRFeet.Active) { var back = Vector3.ClampMagnitude(new Vector3(shift.x, 0, shift.z), VRFeet.Slack); shift = new Vector3(back.x, shift.y, back.z); }
+                SeatSlide = cabin * Vector3.ClampMagnitude(shift, 0.35f * pt.lossyScale.y);
+                hips.position += SeatSlide;
             }
         }
 

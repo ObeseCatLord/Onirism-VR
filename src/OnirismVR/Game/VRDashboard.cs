@@ -127,6 +127,7 @@ namespace OnirismVR.Game
         };
         public const int GunButton = 4, LightButton = 5, JumpButton = 6;
         static bool _pushers;
+        static System.Collections.Generic.List<GameObject> _trims = new();
         public static int ButtonCount => _pushers && _housing ? Pushers.Length : 0;
 
         /// <summary>A cockpit button's place in the world and how close a fingertip has to come (metres, unscaled).</summary>
@@ -403,6 +404,8 @@ namespace OnirismVR.Game
             if (kit?.Style == "Binnacle" || kit?.Style == "SledPanel" || kit?.Style == "ReactorPanel" || kit?.Style == "ReaperPanel" || kit?.Style == "SpyPanel")
                 _housing = kit.Install(root, kit.Style, kit.Offset);
             _pushers = kit?.Style == "SpyPanel";
+            _trims = CockpitModels.Fit(root, false);
+            VRFeet.Bind(root);
             var renderers = root.GetComponentsInChildren<Renderer>();
             foreach (var r in renderers)
                 if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer) && !VRVehicles.IsOccupant(r.transform))
@@ -443,6 +446,9 @@ namespace OnirismVR.Game
             Windows.Clear();
             if (_drill) Object.Destroy(_drill);
             if (_housing) Object.Destroy(_housing.gameObject);
+            VRFeet.Release();
+            foreach (var part in _trims) if (part) Object.Destroy(part);
+            _trims.Clear();
             _drill = null;
             _housing = null;
             if (_clear) Object.Destroy(_clear);

@@ -26,6 +26,7 @@ namespace OnirismVR.Game
         static float _steer, _throttle;
         static VRRig _rig;
         // mech / turret
+        static Transform _cockpit;   // whatever _control was bound for
         static VehicleContainer _mechCar, _turret, _mount, _classified;
         static bool _creature, _stationaryGun, _largeTurret;
         static Transform _handle, _seat;
@@ -34,7 +35,9 @@ namespace OnirismVR.Game
         static int _gunHand = -1;
         static Animator _seatAnimator;
         static int _vehicleLayer;
-        static readonly int VehicleNumber = Animator.StringToHash("VehicleNumber");
+        static float _poseRetry;
+        static readonly int VehicleNumber = Animator.StringToHash("VehicleNumber"), VehicleStart = Animator.StringToHash("VehicleStart"),
+            VehicleStop = Animator.StringToHash("VehicleStop"), Idle = Animator.StringToHash("Vehicle.New State");
 
         // The third-person Vehicle layer owns the hips, legs and torso. Keep the game's
         // per-model pose selection even when first-person camera changes reset layer weights.
@@ -53,6 +56,23 @@ namespace OnirismVR.Game
             int number = car ? car.vehicleNumber : plane.vehicleNumber;
             if (anim.GetInteger(VehicleNumber) != number) anim.SetInteger(VehicleNumber, number);
             if (anim.GetLayerWeight(_vehicleLayer) < .999f) anim.SetLayerWeight(_vehicleLayer, 1);
+            // The pose starts on a trigger. A stop trigger left over from an earlier ride, or a rebuilt animator
+            // (outfit change), cancels it and leaves the body standing through the seat: start it again.
+            if (anim.GetCurrentAnimatorStateInfo(_vehicleLayer).fullPathHash != Idle || anim.IsInTransition(_vehicleLayer))
+                _poseRetry = Time.time + .25f;
+            else if (Time.time >= _poseRetry)
+            {
+                _poseRetry = Time.time + 1;
+                anim.ResetTrigger(VehicleStop);
+                anim.SetTrigger(VehicleStart);
+            }
+        }
+
+        internal static string PoseInfo()
+        {
+            var a = _seatAnimator; if (!a || _vehicleLayer < 0) return $"no pose (layer {_vehicleLayer})";
+            var s = a.GetCurrentAnimatorStateInfo(_vehicleLayer); var c = a.GetCurrentAnimatorClipInfo(_vehicleLayer);
+            return $"number={a.GetInteger(VehicleNumber)} weight={a.GetLayerWeight(_vehicleLayer):F2} idle={s.fullPathHash == Idle} t={s.normalizedTime:F1} clip={(c.Length > 0 ? c[0].clip.name : "-")}";
         }
 
         /// <summary>Part of someone sitting in the vehicle (you or a co-op player), not of the vehicle itself.</summary>
@@ -150,12 +170,13 @@ namespace OnirismVR.Game
             }
             bool scooter = _mount == null && v == null && pl == null && _mechCar == null && _mechPlane == null && _turret == null && carol != null && carol.onScooter;
 
-            if (v != _vehicle || pl != _plane || (!v && !pl && (_control != null || _vehicle is object || _plane is object)))
+            var cockpit = v ? v.transform : pl ? pl.transform : _mechCar ? _mechCar.transform : null;
+            if (v != _vehicle || pl != _plane || cockpit != _cockpit || (!cockpit && (_control != null || _vehicle is object || _plane is object)))
             {
                 DetachCar();
-                _vehicle = v; _plane = pl;
+                _vehicle = v; _plane = pl; _cockpit = cockpit;
                 if (pl) _flightDir = pl.transform.forward;
-                if (v || pl) _control = CockpitControl.Bind(v ? v.transform : pl.transform);
+                if (cockpit) _control = CockpitControl.Bind(cockpit);
             }
             Current = _mount != null ? Mode.Mount : v != null ? Mode.Car : pl != null ? Mode.Plane : (_mechCar != null || _mechPlane != null) ? Mode.Mech
                     : _turret != null ? Mode.Turret : scooter ? Mode.Scooter : Mode.None;
@@ -169,8 +190,7 @@ namespace OnirismVR.Game
             switch (Current)
             {
                 case Mode.Car:
-                    if (CarStyle == Style.FlightStick) UpdateBubbleJet(rig, hands);
-                    else UpdateCar(rig, hands);
+                    UpdateCar(rig, hands);
                     break;
                 case Mode.Plane: UpdatePlane(rig, hands); break;
                 case Mode.Scooter: OverrideAxes = false; VRGameplay.LeftHandBusy = false; break;
@@ -179,8 +199,10 @@ namespace OnirismVR.Game
                     VRGameplay.LeftHandBusy = _gunHand == 0;
                     OverrideAxes = false;
                     break;
-                case Mode.Mount:
-                case Mode.Mech: OverrideAxes = TwinControls.Active; VRGameplay.LeftHandBusy = TwinControls.Left; break;
+                case Mode.Mech:
+                    if (CarStyle == Style.FlightStick) { UpdateBubbleJet(rig, hands); break; }
+                    goto case Mode.Mount;
+                case Mode.Mount: OverrideAxes = TwinControls.Active; VRGameplay.LeftHandBusy = TwinControls.Left; break;
                 default: OverrideAxes = false; VRGameplay.LeftHandBusy = false; break;
             }
         }
@@ -264,9 +286,11 @@ namespace OnirismVR.Game
 
         internal static string CarState()
         {
+            var _vehicle = VRVehicles._vehicle ? VRVehicles._vehicle : _mechCar;
             if (!_vehicle) return "no car";
             var sb = new System.Text.StringBuilder($"{_vehicle.name} pos={_vehicle.transform.position:F1} yaw={_vehicle.transform.eulerAngles.y:F0} vel={_vehicle.rigidbody.linearVelocity:F1} hp={_vehicle.health} lights={(_vehicle.lights ? _vehicle.lights.activeSelf : false)} guns={_vehicle.fireCooldown:F2} t={Time.time:F1} steer={_steer:F2} grab={_grab[0]},{_grab[1]} touch={_touched[0]},{_touched[1]} throttle={_throttle:F1} jumped={(_vehicle.mech != null ? Time.time - _vehicle.mech.jumpTime : -1):F1}s ago up={_vehicle.transform.up.y:F2} wheels={_vehicle.settings.height:F2}/{_vehicle.settings.groundDistance:F2} shots:");
             var guns = Extras(_vehicle);
+            if (_vehicle.mech != null && _vehicle.mech.isMech) sb.Append($" primary@{_vehicle.mech.primaryAttack?.fireCooldown:F1} secondary@{_vehicle.mech.secondaryAttack?.fireCooldown:F1}");
             if (guns != null) foreach (var g in guns) sb.Append($" {g.fireInput}@{g.fireCooldown:F1}");
             return sb.ToString();
         }
@@ -368,6 +392,7 @@ namespace OnirismVR.Game
                 return true;
             }
             if (Current != Mode.Mech || !VRInputBridge.Active || VRManager.Instance.MenuMode) return false;
+            if (_stickHeld) { rot = Quaternion.Euler(0, _heading, 0); return true; }
             if (TwinControls.Active)
             {
                 rot = Quaternion.Euler(0, TwinControls.Heading, 0);
@@ -389,7 +414,7 @@ namespace OnirismVR.Game
         static void DetachCar()
         {
             _control?.Dispose(); _control = null;
-            _vehicle = null; _plane = null;
+            _vehicle = null; _plane = null; _cockpit = null;
             _flightDir = Vector3.zero;
             _angle = _bank = _steer = _throttle = 0;
             _pilot = -1; _stickHeld = _grab[0] = _grab[1] = false;
@@ -436,15 +461,18 @@ namespace OnirismVR.Game
             VRGameplay.LeftHandBusy = _pilot == 0;
         }
 
-        // BubbleJet uses CarController despite the cockpit and backwards-facing seat.
+        // The BubbleJet is a mech to the game: it walks relative to a heading, and the triggers are its weapons.
+        static float _heading;
         static void UpdateBubbleJet(VRRig rig, XrHandState[] hands)
         {
-            ReadStick(rig, hands, _vehicle.transform, out float push, out float twist, out float lateral);
-            var stick = hands[VRInputBridge.MoveHand].Stick;
-            _steer = _stickHeld ? Mathf.Clamp(lateral + twist, -1, 1) : stick.x;
-            _throttle = TriggerThrottle(hands);
-            if (Mathf.Abs(_throttle) < .05f) _throttle = _stickHeld ? push : stick.y;
-            OverrideAxes = true;
+            bool held = _stickHeld;
+            ReadStick(rig, hands, _mechCar.transform, out float push, out float twist, out float lateral);
+            OverrideAxes = _stickHeld;
+            _throttle = push;
+            _steer = Mathf.Clamp(lateral + twist, -1, 1);
+            if (!_stickHeld) return;
+            if (!held) _heading = rig.Origin.eulerAngles.y;
+            _heading += _steer * 95 * Time.deltaTime;
         }
 
         static void UpdatePlane(VRRig rig, XrHandState[] hands)
@@ -484,9 +512,9 @@ namespace OnirismVR.Game
         /// <summary>Called from VRInputBridge each frame to publish steering/throttle as game axes.</summary>
         public static void ApplyInput(XrHandState[] hands)
         {
-            if (Current == Mode.Mech && TwinControls.Active)
+            if (Current == Mode.Mech && (TwinControls.Active || _stickHeld))
             {
-                VRInputBridge.Axis[(int)IT.AxisY] = TwinControls.Travel;
+                VRInputBridge.Axis[(int)IT.AxisY] = _stickHeld ? _throttle : TwinControls.Travel;
                 VRInputBridge.Axis[(int)IT.AxisX] = 0;
                 return;
             }

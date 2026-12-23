@@ -14,7 +14,7 @@ namespace OnirismVR
     {
         public const string Guid = "com.onirismvr.vr";
         public const string Name = "OnirismVR";
-        public const string Version = "0.2.1";
+        public const string Version = "0.2.2";
 
         public static ManualLogSource Log;
         public static VRConfig Cfg;
@@ -36,7 +36,7 @@ namespace OnirismVR
             Cfg = new VRConfig(Config);
             // developer test sessions switch settings through commands (upscaler, foveation, effects...): they stay in
             // memory and are never written into the user's config file
-            if (Cfg.DevCommands.Value) { Config.SaveOnConfigSet = false; Log.LogInfo("DevCommands on: setting changes this session are not saved to the config file"); }
+            if (Cfg.DevCommands.Value) { VR.VRDevCommands.LogGameErrors(); Config.SaveOnConfigSet = false; Log.LogInfo("DevCommands on: setting changes this session are not saved to the config file"); }
             PluginDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
             Log.LogInfo($"{Name} {Version} — Unity {Application.unityVersion}, gfx {SystemInfo.graphicsDeviceType}");
 

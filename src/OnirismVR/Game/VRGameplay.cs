@@ -42,8 +42,19 @@ namespace OnirismVR.Game
         static Transform _seatAnchor;
         // Seat frame = seat position + seat YAW only: vehicle pitch/roll (lean, bumps) never tilts your view or the wheel.
         public static Quaternion SeatYaw(Transform t) => Quaternion.Euler(0, t.eulerAngles.y, 0);
-        static Vector3 SeatToWorld(Vector3 local) => _seatParent.position + SeatYaw(_seatParent) * local;
-        static Vector3 WorldToSeat(Vector3 world) => Quaternion.Inverse(SeatYaw(_seatParent)) * (world - _seatParent.position);
+        // A tank's seat hangs from its gun turret, which chases your gaze: following its yaw would spin you for as long as
+        // you look aside. The view turns with the hull instead.
+        static Transform _hull;
+        static Transform SeatHeading => _hull ? _hull : _seatParent;
+        static Vector3 SeatToWorld(Vector3 local) => _seatParent.position + SeatYaw(SeatHeading) * local + CabinTilt;
+        static Vector3 WorldToSeat(Vector3 world) => Quaternion.Inverse(SeatYaw(SeatHeading)) * (world - _seatParent.position - CabinTilt);
+        // The horizon stays level, but the eyes keep their place in the cabin when it pitches or rolls: on a steep slope
+        // they would otherwise hang behind the driver or outside the car.
+        static Vector3 _eye, _cabEye;          // from the seat: in the level yaw frame, and in the cabin's own frame
+        static Quaternion _cabInSeat = Quaternion.identity;
+        /// <summary>The cabin's full rotation while seated.</summary>
+        public static Quaternion Cabin => _seatAnchor ? _seatAnchor.rotation * _cabInSeat : Quaternion.identity;
+        static Vector3 CabinTilt => _seatAnchor ? Cabin * _cabEye - SeatYaw(SeatHeading) * _eye : Vector3.zero;
         // camera-mode
         static Vector3 _lastCamPos; static Quaternion _lastCamRot;
 
@@ -264,16 +275,29 @@ namespace OnirismVR.Game
                 if (seated)
                 {
                     _seatParent = pt;
+                    _hull = CockpitControl.Hull(pt);
+                    bool cockpit = CockpitControl.SeatEye(pt, out _eye);
+                    _cabInSeat = Quaternion.identity; _cabEye = _eye;
+                    if (cockpit && !_hull)
+                    {
+                        Component car = pt.GetComponentInParent<VehiclePlaneContainer>();
+                        if (!car) car = pt.GetComponentInParent<VehicleContainer>();
+                        _cabInSeat = Quaternion.Inverse(pt.parent.rotation) * CockpitModels.Cab(car.transform, pt.parent);
+                        // The cabin may be modelled back to front.
+                        float turn = Mathf.Abs(Mathf.DeltaAngle(Cabin.eulerAngles.y, SeatHeading.eulerAngles.y)) > 90 ? 180 : 0;
+                        _cabEye = Quaternion.Euler(0, turn, 0) * _eye;
+                    }
+                    float facing = SeatHeading.eulerAngles.y;
                     // Put the head where Carol's head is when sitting, facing the vehicle's forward.
-                    float yaw = pt.eulerAngles.y - rig.HeadYawLocal;
+                    float yaw = facing - rig.HeadYawLocal;
                     Vector3 eye = Inv != null && Inv.Head() != null ? Inv.Head().transform.position : feet + Vector3.up * _carolEyeHeight;
                     var rot = Quaternion.Euler(0, yaw, 0);
                     Vector3 originPos = eye - rot * (rig.HeadLocal.position * rig.Scale) + pt.forward * (_carolEyeForward + Plugin.Cfg.HeadForwardOffset.Value * rig.Scale);
-                    if (CockpitControl.SeatEye(pt, out var cockpitEye))
+                    if (cockpit)
                         // The game slides Carol from where they stood into the seat after attaching them: measure from the seat.
-                        originPos = cockpitEye - rot * (rig.HeadLocal.position * rig.Scale) + pt.position - pt.parent.position;
+                        originPos = pt.position + Cabin * _cabEye - rot * (rig.HeadLocal.position * rig.Scale);
                     _seatLocalOrigin = WorldToSeat(originPos);
-                    _seatLocalYaw = yaw - pt.eulerAngles.y;
+                    _seatLocalYaw = yaw - facing;
                 }
                 else _lastFeet = feet;
             }
@@ -292,7 +316,7 @@ namespace OnirismVR.Game
 
             if (Seated && _seatParent != null)
             {
-                rig.SetOriginPose(SeatToWorld(_seatLocalOrigin), _seatParent.eulerAngles.y + _seatLocalYaw);
+                rig.SetOriginPose(SeatToWorld(_seatLocalOrigin), SeatHeading.eulerAngles.y + _seatLocalYaw);
                 _lastFeet = feet;
                 return;
             }
@@ -364,7 +388,7 @@ namespace OnirismVR.Game
                 // Rotate around the head inside the seat frame.
                 Vector3 headW = rig.ToWorldPoint(rig.HeadLocal.position);
                 _seatLocalYaw += delta;
-                var newOrigin = headW - Quaternion.Euler(0, _seatParent.eulerAngles.y + _seatLocalYaw, 0) * (rig.HeadLocal.position * rig.Scale);
+                var newOrigin = headW - Quaternion.Euler(0, SeatHeading.eulerAngles.y + _seatLocalYaw, 0) * (rig.HeadLocal.position * rig.Scale);
                 _seatLocalOrigin = WorldToSeat(newOrigin);
                 return;
             }

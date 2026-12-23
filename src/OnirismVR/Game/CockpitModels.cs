@@ -13,6 +13,7 @@ namespace OnirismVR.Game
         public readonly Quaternion Frame;
         readonly string tint;
         static readonly System.Collections.Generic.Dictionary<string,Vector2> Tiles = new();
+        static readonly System.Collections.Generic.Dictionary<string,System.Collections.Generic.List<(string mesh, bool turns, CockpitModels kit)>> Trims = new();
         static Material finish;
 
         internal static Material Finish()
@@ -54,6 +55,15 @@ namespace OnirismVR.Game
                 var row = line.Split(',');
                 Profiles.Add(row[0], new CockpitModels(row));
             }
+            // Extra parts per vehicle: "static" ones sit in the driver's seat frame, "wheel" ones on the wheel's hub.
+            using var extra = new StreamReader(typeof(CockpitModels).Assembly.GetManifestResourceStream("Trims.csv"));
+            while (extra.ReadLine() is string line)
+            {
+                var row = line.Trim().Split(',');
+                if (row.Length < 4) continue;
+                if (!Trims.TryGetValue(row[0], out var list)) Trims[row[0]] = list = new();
+                list.Add((row[1], row[3] == "wheel", new CockpitModels(new[] { row[0], "Trim", "0", "0", "0", row[2], "0" })));
+            }
         }
 
         CockpitModels(string[] row)
@@ -67,6 +77,59 @@ namespace OnirismVR.Game
 
         public static CockpitModels Find(Transform root) =>
             Profiles.TryGetValue(CockpitControl.Id(root.name), out var profile) ? profile : null;
+
+        /// <summary>Installs a vehicle's extra parts. Wheel parts still need placing by the caller.</summary>
+        public static System.Collections.Generic.List<GameObject> Fit(Transform root, bool turns)
+        {
+            var fitted = new System.Collections.Generic.List<GameObject>();
+            if (!Trims.TryGetValue(CockpitControl.Id(root.name), out var list)) return fitted;
+            foreach (var (mesh, wheel, kit) in list)
+            {
+                if (wheel != turns) continue;
+                var part = kit.Install(root, mesh, Vector3.zero);
+                if (part) fitted.Add(part.gameObject);
+            }
+            return fitted;
+        }
+
+        /// <summary>The driver's direction in the cab: the BubbleJet's pilot faces its root's back.</summary>
+        internal static Quaternion Facing(Transform root) => Find(root)?.Frame ?? Quaternion.identity;
+
+        /// <summary>A pedal, hinged at the given point of the driver's seat frame.</summary>
+        internal static GameObject Pedal(Transform root, string mesh, string tint, Vector3 at)
+        {
+            var part = new CockpitModels(new[] { "", "Pedal", "0", "0", "0", tint, Facing(root) == Quaternion.identity ? "0" : "180" }).Install(root, mesh, at);
+            return part ? part.gameObject : null;
+        }
+
+        // The driver's seat, also when the player rides as a passenger.
+        internal static Transform DriverSeat(Transform root)
+        {
+            var car = root.GetComponent<VehicleContainer>();
+            var plane = car ? null : root.GetComponent<VehiclePlaneContainer>();
+            var seats = car ? car.sitPoints : plane ? plane.sitPoints : null;
+            return seats != null && seats.Count > 0 && seats[0] ? seats[0].transform : VRGameplay.Player.transform.parent;
+        }
+
+        /// <summary>
+        /// Orientation of the cab around the driver. A walking mech swings its cab on an animated bone, which
+        /// the seat follows; the seats of the crab and the exomech also lean at rest. A tank's seat hangs from its turret.
+        /// </summary>
+        internal static Quaternion Cab(Transform root, Transform seat)
+        {
+            var car = root.GetComponent<VehicleContainer>();
+            if (!car) return root.rotation;
+            if (car.weapon && seat.IsChildOf(car.weapon.transform)) return seat.rotation;
+            if (!car.mech.isMech) return root.rotation;
+            var rest = CockpitControl.Id(root.name) switch
+            {
+                "Crabmech" => Quaternion.Euler(8.97f, 0, 0),
+                "Exomech" => Quaternion.Euler(9.94f, 0, 0),
+                "BubbleJet" => Quaternion.Euler(0, 180, 0),
+                _ => Quaternion.identity
+            };
+            return seat.rotation * Quaternion.Inverse(rest);
+        }
 
         public MeshRenderer Install(Transform root, string name, Vector3 offset)
         {
@@ -127,14 +190,15 @@ namespace OnirismVR.Game
                 mesh.UploadMeshData(true);
                 Cache[key] = (mesh, materials);
             }
-            var seat = VRGameplay.Player.transform.parent;
+            var seat = DriverSeat(root);
             if (!seat || !seat.IsChildOf(root)) return null;
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.layer = root.gameObject.layer;
-            var frame = root.rotation * Frame;
+            var frame = Cab(root, seat) * Frame;
             go.transform.SetPositionAndRotation(seat.position + frame * offset,
                 name == "EctoWheel" ? frame * Quaternion.Euler(14, 0, 0) : frame);
-            go.transform.SetParent(root, true);
+            // Beside the seat, never under it: the game counts a seat's children to see if it is taken.
+            go.transform.SetParent(seat.parent, true);
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterials = materials;

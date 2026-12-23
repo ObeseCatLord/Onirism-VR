@@ -13,8 +13,14 @@ with (game/'Instruments.csv').open() as src:
 with (game/'Fittings.csv').open() as src:
     fittings={row[0]:row[1:] for row in csv.reader(src)}
 
+with (game/'Trims.csv').open() as src:
+    trims=[row for row in csv.reader(src) if len(row)>3]
+
+with (game/'Pedals.csv').open() as src:
+    pedals=[row for row in csv.reader(src) if len(row)>6]
+
 def assets():
-    models={key:model(key) for key in ['EctoWheel','EctoCabin','PilotGrip','StickSocket','MantaSocket','JetSocket','Binnacle','SledPanel','ReactorPanel','ReaperPanel','SpyPanel']}
+    models={key:model(key) for key in ['EctoWheel','EctoCabin','PilotGrip','StickSocket','MantaSocket','JetSocket','Binnacle','SledPanel','ReactorPanel','ReaperPanel','SpyPanel']+sorted({row[1] for row in trims}|{row[2] for row in pedals if row[2]})}
     models['drill']='data:image/png;base64,'+base64.b64encode((game/'Dials'/'drill.png').read_bytes()).decode()
     models['trim']='data:image/jpeg;base64,'+base64.b64encode((game/'EctoTrim.jpg').read_bytes()).decode()
     models['tiles']=(game/'Surfaces.txt').read_text().splitlines()
@@ -51,6 +57,8 @@ def configure(v):
     if name in fittings:
         style,x,y,z,tint,yaw=fittings[name]
         v['kit']=dict(style=style,pos=list(map(float,[x,y,z])),color=tint)
+    v['trims']=[dict(name=mesh,color=tint,turns=kind=='wheel') for id,mesh,tint,kind in trims if id==name]
+    v['pedals']=[dict(role=role,name=mesh,pos=list(map(float,[x,y,z])),color=tint) for id,role,mesh,x,y,z,tint in pedals if id==name]
     v.pop('panel',None)
     v['dials']=[]
     for row in instruments:

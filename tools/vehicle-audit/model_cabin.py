@@ -130,7 +130,7 @@ box(.66,.279,.486,.116,.018,.04,steel,.006)
 for i in range(6):
     x=.497+.047*i
     button(x,.234,.491,.013,steel);button(x,.234,.477,.009,[red,red,bright,'E8AA3A',bright,'53ADA0'][i])
-# Microphone with coiled lead, shifter, column selector and pedals.
+# Microphone with coiled lead, shifter, column selector and pedal arms (pedals: model_pedals.py).
 box(.485,.312,.435,.038,.109,.051,ink,.014)
 for i in range(5):mark(.485,.33+i*.005,.409,.028,.002,steel)
 p=(.485,.263,.434)
@@ -144,9 +144,7 @@ for i in range(16):
 rod((.031,.345,.415),(.172,.456,.317),.005,steel)
 rod((.169,.455,.317),(.205,.472,.298),.011,bright)
 for x,w in ((-.062,.071),(.073,.043)):
-    rod((x,.216,.643),(x,.025,.486),.009,steel)
-    box(x,.025,.486,w,.064,.025,ink,.006)
-    for i in range(4):mark(x,.005+i*.012,.473,w*.82,.003,rubber)
+    rod((x,.216,.643),(x,.105,.495),.007,steel)
 # Rear equipment bay and oxygen cylinders.
 for x in [-.134,.303,.745]:
     box(x,.223,-1.813,.398,.607,.255,ink,.021)

@@ -89,7 +89,8 @@ namespace OnirismVR.VR
                     { int slot = arg.Length > 0 ? int.Parse(arg) : 0; SaveManager.I.InitSaveAt(slot); SaveManager.I.SetActiveSave(slot); return "active save slot " + SaveManager.I.activeSlot; }
                 case "load":
                     if (SaveManager.I.activeSave == null) { SaveManager.I.InitSaveAt(0); SaveManager.I.SetActiveSave(0); }
-                    Onirism.Dev.ConsoleCommands.LoadLevel(arg); return "loading " + arg;
+                    arg = LevelKey(arg); Onirism.Dev.ConsoleCommands.LoadLevel(arg); return "loading " + arg;
+                case "loadadd": UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(arg.Replace("_", " "), UnityEngine.SceneManagement.LoadSceneMode.Additive); return "adding " + arg;   // brings a level's prefabs into memory
                 case "weapons": return Onirism.Dev.ConsoleCommands.ListWeapons();
                 case "weapon": return Onirism.Dev.ConsoleCommands.SpawnWeapon(arg);
                 case "god": return Onirism.Dev.ConsoleCommands.ToggleGodMode();
@@ -312,7 +313,44 @@ namespace OnirismVR.VR
                 }
                 case "sitfrom": _sitFrom = V(Args(arg), 0); return "ok";   // "ride" boards from this far off the seat
                 case "eyeoffset": { var pt = VRGameplay.Player.transform; if (!pt.parent) return "not seated"; var rig = VRManager.Instance.Rig;   // eye from the seat, in the vehicle's yaw frame
-                    return $"eye from seat {Quaternion.Inverse(Quaternion.Euler(0, pt.parent.eulerAngles.y, 0)) * (rig.ToWorldPoint(rig.HeadLocal.position) - pt.parent.position):F3}"; }
+                    return $"eye from seat {Quaternion.Inverse(Quaternion.Euler(0, pt.parent.eulerAngles.y, 0)) * (rig.ToWorldPoint(rig.HeadLocal.position) - pt.parent.position):F3} seat={pt.parent.eulerAngles:F1} root={pt.root.eulerAngles:F1}"; }
+                case "hull":   // hull PART info|original|layer0|standard : change one thing about a part that is not drawn
+                {
+                    var h = Args(arg); MeshRenderer part = null;
+                    foreach (var r in VRGameplay.Player.transform.root.GetComponentsInChildren<MeshRenderer>()) if (r.name == h[0]) { part = r; break; }
+                    if (!part) return "no such part";
+                    var mf = part.GetComponent<MeshFilter>(); var me = mf.sharedMesh; var sb = new System.Text.StringBuilder($"{part.name} {h[1]} mesh={me.name}#{me.GetInstanceID()} readable={me.isReadable} fmt={me.indexFormat} streams={me.vertexBufferCount} subs={me.subMeshCount}");
+                    for (int i = 0; i < me.subMeshCount; i++) { var sm = me.GetSubMesh(i); sb.Append($" [{sm.topology} start {sm.indexStart} count {sm.indexCount} base {sm.baseVertex} verts {sm.firstVertex}+{sm.vertexCount} {sm.bounds}]"); }
+                    using (var ib = me.GetIndexBuffer()) { sb.Append($" ib={ib.count}x{ib.stride}"); var d = new ushort[8]; ib.GetData(d, 0, 3000, 8); sb.Append(" idx@3000=" + string.Join(",", d)); }
+                    using (var vb = me.GetVertexBuffer(0)) { sb.Append($" vb={vb.count}x{vb.stride}"); var d = new float[vb.stride / 4]; foreach (int at in new[] { 10, 3000, 6000 }) if (at < vb.count) { vb.GetData(d, 0, at * d.Length, d.Length); sb.Append($" v{at}=({d[0]:F2},{d[1]:F2},{d[2]:F2})"); } }
+                    if (h[1] == "original") { foreach (var o in Resources.FindObjectsOfTypeAll<Mesh>()) if (o != me && o.vertexCount == me.vertexCount && me.name.StartsWith(o.name)) { mf.sharedMesh = o; sb.Append(" -> " + o.name + "#" + o.GetInstanceID()); break; } }
+                    else if (h[1] == "layer0") part.gameObject.layer = 0;
+                    else if (h[1] == "standard") { var ms = part.sharedMaterials; for (int i = 0; i < ms.Length; i++) ms[i] = new Material(Shader.Find("Standard")); part.sharedMaterials = ms; }
+                    return sb.ToString();
+                }
+                case "rends":   // why is a part of the vehicle not drawn?
+                {
+                    var top = VRGameplay.Player.GetComponentInParent<VehicleContainer>() is VehicleContainer c1 && c1 ? c1.transform : VRGameplay.Player.GetComponentInParent<VehiclePlaneContainer>() is VehiclePlaneContainer c2 && c2 ? c2.transform : null;
+                    if (!top) return "not seated";
+                    var gc = VRGameplay.Cam.GetComponentInChildren<Camera>(); var sb = new System.Text.StringBuilder($"mask={gc.cullingMask:X} near={gc.nearClipPlane} far={gc.farClipPlane} cull25={(gc.layerCullDistances)[25]} cull0={(gc.layerCullDistances)[0]}");
+                    foreach (var r in top.GetComponentsInChildren<MeshRenderer>(true))
+                    {
+                        if (r.transform.IsChildOf(VRGameplay.Player.transform)) continue;
+                        var mf = r.GetComponent<MeshFilter>(); var m = r.sharedMaterial;
+                        sb.Append($"\n  {r.name} on={r.enabled && r.gameObject.activeInHierarchy} vis={r.isVisible} off={r.forceRenderingOff} layer={r.gameObject.layer} mesh={(mf && mf.sharedMesh ? mf.sharedMesh.name + "/" + mf.sharedMesh.vertexCount : "-")} bounds={r.bounds.center - gc.transform.position:F2}/{r.bounds.extents:F2} mat={(m ? m.name + "/" + m.shader.name + "/q" + m.renderQueue + "/sup=" + m.shader.isSupported : "NONE")} batch={r.isPartOfStaticBatch} rl={r.renderingLayerMask:X}");
+                    }
+                    return sb.ToString();
+                }
+                case "feet": return Game.VRFeet.Describe();
+                case "legs":   // leg bones in the seat's yaw frame, the frame of the cockpit models
+                {
+                    var pt = VRGameplay.Player ? VRGameplay.Player.transform : null; if (!pt || !pt.parent) return "not seated";
+                    var inv3 = Quaternion.Inverse(Quaternion.Euler(0, pt.parent.eulerAngles.y, 0)); var sb = new System.Text.StringBuilder($"{pt.root.name} seatlocal={pt.localPosition:F3} {Game.VRVehicles.PoseInfo()} timescale={Time.timeScale:F2} container={(pt.GetComponentInParent<VehicleContainer>() is VehicleContainer vv && vv ? vv.isActiveAndEnabled.ToString() : "-")} body={(pt.GetComponent<Rigidbody>() is Rigidbody rr && rr ? rr.interpolation + " " + rr.position : "-")} at={pt.position}");
+                    foreach (var b in pt.GetComponentsInChildren<Transform>(false))
+                        if (System.Text.RegularExpressions.Regex.IsMatch(b.name, "thigh|calf|leg|foot|toe|knee|ankle|pelvis|hips", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                        { var q = inv3 * (b.position - pt.parent.position); sb.Append($" | {b.name} {q.x:F3},{q.y:F3},{q.z:F3}"); }
+                    return sb.ToString();
+                }
                 case "carstate": return Game.VRVehicles.CarState();
                 case "exitvehicle":
                     if (VehicleContainer.list != null) foreach (var vc in VehicleContainer.list) if (vc && vc.GetDriver() == VRGameplay.Carol) { vc.ExitNow(); return "exited " + vc.name; }
@@ -862,6 +900,26 @@ namespace OnirismVR.VR
         }
 
         /// <summary>Spawn the named vehicle (from a spawn crate's prefab, or an existing one) next to Carol and seat her as driver.</summary>
+        // Level names in the build and the game's own level keys differ in places ("Pinewood"): accept any part of either.
+        static string LevelKey(string name)
+        {
+            var all = Onirism.SceneLoaderSvc.I.allScenes;
+            foreach (var s in all) if (s.sceneKey == name) return name;
+            string want = name.Replace('_', ' ');
+            foreach (var s in all)
+                if ((s.sceneKey + "|" + s.name).Replace('_', ' ').IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0) return s.sceneKey;
+            return name;
+        }
+
+        static readonly HashSet<string> _seenErrors = new HashSet<string>();
+        /// <summary>The game's own exceptions reach no log under BepInEx here: record each one once.</summary>
+        public static void LogGameErrors() => Application.logMessageReceived += (msg, stack, type) =>
+        {
+            if (type != LogType.Exception && type != LogType.Error) return;
+            string first = stack == null ? "" : string.Join(" < ", stack.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries), 0, Math.Min(3, stack.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Length));
+            if (_seenErrors.Count < 200 && _seenErrors.Add(msg + first)) VRLog.Info("[game error] " + msg.Split('\n')[0] + " @ " + first);
+        };
+
         static string Ride(string name)
         {
             var p = VRGameplay.Player; if (!p) return "no player";
@@ -884,6 +942,14 @@ namespace OnirismVR.VR
             if (prefab == null && existing == null)
                 foreach (var v in Resources.FindObjectsOfTypeAll<VehicleContainer>())
                     if (v && !v.gameObject.scene.IsValid() && v.name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) { prefab = v.transform.root.gameObject; break; }
+            if (prefab == null && existing == null)
+                foreach (var v in Resources.FindObjectsOfTypeAll<VehiclePlaneContainer>())
+                    if (v && v.name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        if (v.gameObject.scene.IsValid()) { existing = v; break; }
+                        prefab = v.transform.root.gameObject;
+                    }
+            if (existing) prefab = null;
             if (prefab == null && existing == null) return "not found: " + name;
             GameObject go;
             var pos = at.HasValue ? at.Value + Vector3.up * 1.0f : p.transform.position + p.transform.forward * 3f * p.transform.lossyScale.y + Vector3.up * 0.5f;
@@ -893,7 +959,7 @@ namespace OnirismVR.VR
                 p.transform.position = pos + Vector3.up; var crb = VRGameplay.Carol ? VRGameplay.Carol.rigidbody : null; if (crb) crb.position = pos + Vector3.up;
             }
             if (prefab != null) { go = UnityEngine.Object.Instantiate(prefab, pos, Quaternion.Euler(0, p.transform.eulerAngles.y, 0)); go.SetActive(true); }
-            else { go = existing.gameObject; go.SetActive(true); go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, p.transform.eulerAngles.y, 0)); }
+            else { go = existing.gameObject; go.transform.SetParent(null); go.SetActive(true); go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0, p.transform.eulerAngles.y, 0)); }
             var vc = go.GetComponentInChildren<VehicleContainer>(true); var pc = go.GetComponentInChildren<VehiclePlaneContainer>(true);
             _pendingSit = vc != null ? (MonoBehaviour)vc : pc; _sitAt = Time.realtimeSinceStartup + 1.0f;   // let Awake/Start run first
             return $"spawned {go.name} ({(vc ? "VehicleContainer" : pc ? "VehiclePlaneContainer" : "?")}); sitting in 1 s";
@@ -907,7 +973,7 @@ namespace OnirismVR.VR
             if (!p) return;
             try
             {
-                if (v is VehicleContainer vc) { p.transform.position = vc.sitPoints[0].transform.position + _sitFrom; vc.Sit(p.gameObject); }
+                if (v is VehicleContainer vc) { p.transform.position = vc.sitPoints[0].transform.position + _sitFrom; vc.exitVehicleInWater = false; vc.Sit(p.gameObject); }
                 else if (v is VehiclePlaneContainer pc) { p.transform.position = pc.sitPoints[0].transform.position; pc.Sit(p.gameObject); }
                 VRLog.Info("[cmd] seated in " + v.name);
             }

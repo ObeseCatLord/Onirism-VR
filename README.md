@@ -83,7 +83,9 @@ reference of the VR controls next to the panel) and recenter. Everything else li
 
 Horses use the sticks and buttons. Point the weapon hand to aim the crosshair. Gripping or moving your hands never steers a horse. Stick steering is always available. On supported vehicles, grip the visible cockpit controls to steer. Set `Vehicles.PhysicalSteering = false` to use stick steering only.
 
-On vehicles with a suitable cockpit screen or dashboard, look there for a health bar, numeric HP and weapon readiness. Guns with a cooldown show the time until the next shot. The motorcycle, Buzzard and prototype plane have separate health, compass and speed dials. The pirate ship’s brass compass includes a hull health bar. The drill uses the full inset display. The Mantas, BubbleJet, mechs, submarine, Sea Scooter and Corpo snowmobile have digital readouts and illuminated level bars. The Reaper and Corpo snowmobile show health, speed and heading on a single screen. The Ecto-1 has a dual-scale horizontal speedometer behind the steering wheel. The Spycar has speed, health and compass dials, plus a console showing when each gadget is ready. The yellow hovercraft has fixed health and speed gauges on either side of the wheel. Vehicles without a display keep the standard HUD.
+On vehicles with a suitable cockpit screen or dashboard, look there for a health bar, numeric HP and weapon readiness. Guns with a cooldown show the time until the next shot. The motorcycle, Buzzard and prototype plane have separate health, compass and speed dials. The pirate ship’s brass compass includes a hull health bar. The drill uses the full inset display. The Mantas, BubbleJet, mechs, submarine, Sea Scooter and Corpo snowmobile have digital readouts and illuminated level bars. The Reaper and Corpo snowmobile show health, speed and heading on a single screen. The Ecto-1 has a dual-scale horizontal speedometer behind the steering wheel. The Spycar has speed, health and compass dials, plus a console showing when each gadget is ready. The yellow hovercraft has health and speed gauges on a panel behind the wheel. The tanks, Jeep and Jet Ski pair their health gauge with a speedometer. Vehicles without a display keep the standard HUD.
+
+You sit in the vehicle with your legs in view and your feet on the controls. In anything with pedals, the right foot presses the throttle with the right trigger, and the left trigger works the brake: with the right foot where there is a clutch, with the left foot in karts and other two-pedal cabs. Aircraft, the crab, the Reaper and the BubbleJet have a pair of rudder pedals that follow your turns. Pedals that Carol cannot reach get an extension block of the right thickness. On bikes, the Jet Ski and the Sea Scooter the feet stay on the footrests.
 
 | Vehicle | Control |
 |---|---|
@@ -92,7 +94,7 @@ On vehicles with a suitable cockpit screen or dashboard, look there for a health
 | Jet Ski, motorcycle and Duck Pedalo | Grip either handle or both. Pull the right handle toward you to turn right. Release to steer with the stick. |
 | Tank and vehicles without a mapped control | Steer with the movement stick. |
 | Buzzard, Cessna, prototype plane and both Mantas | Grip the cockpit stick with either hand. Pull to climb, push to dive, move sideways to bank and twist to yaw or taxi. Release for thumbstick control. |
-| BubbleJet | Grip the center stick. Push forward to drive and pull back to reverse. Tilt sideways or twist to steer. Triggers override travel. |
+| BubbleJet | Grip the center stick. Push forward to move and pull back to reverse. Tilt sideways or twist to turn. Release for thumbstick movement. The triggers fire its weapons. |
 | SeaScooter | Grip the handles. Push left and pull right to turn right, or reverse the motion to turn left. Lift to ascend and lower to dive. Move both forward or back for thrust. Triggers override thrust. |
 | Submarine | Use the movement stick to turn and climb or dive. Triggers adjust throttle. |
 | Vehicle weapons | Look to aim swivel guns. Fixed guns fire along the barrel. Press A to fire. |
@@ -153,7 +155,7 @@ On vehicles with a suitable cockpit screen or dashboard, look there for a health
   odd pose can no longer hide the body or push the view in front of it), the arms follow your controllers (IK, hands mapped from her bind pose so they sit like your
   real hands), the head, neck and hair are hidden only from your eyes. **The upper body follows your head**: the spine is twisted
   toward where you look and bent so the neck sits under your real head, replacing the run/idle lean (the chest no longer lunges
-  ahead of your eyes when running); the legs and hips keep the game's animation.
+  ahead of your eyes when running); the legs and hips keep the game's animation, except on a vehicle's pedals.
 - **Finger tracking** (`Body.FingerTracking`): with `XR_EXT_hand_tracking` (Index controllers' finger sensing via the controller
   data source, or optical tracking) each of Carol's finger bones is aimed along your tracked joint, relative to the palm, so it works
   with her 3-finger cartoon hands (chains are found under the palm; thumb by angle, the rest ordered across the hand). Other
