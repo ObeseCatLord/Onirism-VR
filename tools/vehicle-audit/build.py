@@ -81,7 +81,7 @@ def extract(name,file,oid,script):
         for c in t.m_Children:walk(c.read(),mat)
     walk(go.m_Component[0].component.read(),np.eye(4),True)
     if not parts or not seats:raise ValueError(f'{len(parts)} parts, {len(seats)} seats, {warnings[:2]}')
-    mode='Mech' if 'mech' in name.lower() else 'Flight' if script==577 else 'Stick'
+    mode='Mech' if 'mech' in name.lower() else 'Flight' if script==531 else 'Stick'
     data=dict(parts=parts,materials=materials,seat=seats[0].tolist(),warnings=warnings)
     packed=gzip.compress(json.dumps(data,separators=(',',':')).encode(),compresslevel=3)
     (site/(name+'.js')).write_text('receive("'+base64.b64encode(packed).decode()+'")')

@@ -16,7 +16,7 @@ same installer again to update.
 2. Extract the OnirismVR release ZIP into that same directory. The mod files go under `BepInEx/plugins/OnirismVR/`.
 3. Use a Direct3D 11 launch. If the game starts with a different graphics API, add `-force-d3d11` to its launch options.
 
-The release was compiled against Steam build 26486756. Linux users need Proton with OpenXR support.
+The release was compiled against Steam build 27598743 (December 2026 update). Linux users need Proton with OpenXR support.
 
 ## Running
 
@@ -83,12 +83,12 @@ reference of the VR controls next to the panel) and recenter. Everything else li
 
 Horses use the sticks and buttons. Point the weapon hand to aim the crosshair. Gripping or moving your hands never steers a horse. Stick steering is always available. On supported vehicles, grip the visible cockpit controls to steer. Set `Vehicles.PhysicalSteering = false` to use stick steering only.
 
-On vehicles with a suitable cockpit screen or dashboard, look there for a health bar, numeric HP and weapon readiness. Guns with a cooldown show the time until the next shot. The motorcycle, Buzzard and prototype plane have separate health, compass and speed dials. The pirate ship’s brass compass includes a hull health bar. The drill uses the full inset display. The Mantas, BubbleJet, mechs, submarine, Sea Scooter and Corpo snowmobile have digital readouts and illuminated level bars. The Reaper and Corpo snowmobile show health, speed and heading on a single screen. The Ecto-1 has a dual-scale horizontal speedometer behind the steering wheel. The yellow hovercraft has fixed health and speed gauges on either side of the wheel. Vehicles without a display keep the standard HUD.
+On vehicles with a suitable cockpit screen or dashboard, look there for a health bar, numeric HP and weapon readiness. Guns with a cooldown show the time until the next shot. The motorcycle, Buzzard and prototype plane have separate health, compass and speed dials. The pirate ship’s brass compass includes a hull health bar. The drill uses the full inset display. The Mantas, BubbleJet, mechs, submarine, Sea Scooter and Corpo snowmobile have digital readouts and illuminated level bars. The Reaper and Corpo snowmobile show health, speed and heading on a single screen. The Ecto-1 has a dual-scale horizontal speedometer behind the steering wheel. The Spycar has speed, health and compass dials, plus a console showing when each gadget is ready. The yellow hovercraft has fixed health and speed gauges on either side of the wheel. Vehicles without a display keep the standard HUD.
 
 | Vehicle | Control |
 |---|---|
 | Horses | Left stick moves, right stick turns, triggers use the mount’s attacks, right A jumps. |
-| Karts, Jeep, Moon Rover, Mobile Drill, hovercraft, snowmobiles, bumper car, pirate ship, road roller and Ecto-1 | Grip the left or right side of the wheel with the corresponding hand and turn. Both hands work together. Right trigger accelerates and left trigger brakes or reverses. |
+| Karts, Jeep, Moon Rover, Mobile Drill, hovercraft, snowmobiles, bumper car, pirate ship, road roller, Ecto-1 and Spycar | Grip the left or right side of the wheel with the corresponding hand and turn. Both hands work together. Right trigger accelerates and left trigger brakes or reverses. |
 | Jet Ski, motorcycle and Duck Pedalo | Grip either handle or both. Pull the right handle toward you to turn right. Release to steer with the stick. |
 | Tank and vehicles without a mapped control | Steer with the movement stick. |
 | Buzzard, Cessna, prototype plane and both Mantas | Grip the cockpit stick with either hand. Pull to climb, push to dive, move sideways to bank and twist to yaw or taxi. Release for thumbstick control. |
@@ -96,6 +96,9 @@ On vehicles with a suitable cockpit screen or dashboard, look there for a health
 | SeaScooter | Grip the handles. Push left and pull right to turn right, or reverse the motion to turn left. Lift to ascend and lower to dive. Move both forward or back for thrust. Triggers override thrust. |
 | Submarine | Use the movement stick to turn and climb or dive. Triggers adjust throttle. |
 | Vehicle weapons | Look to aim swivel guns. Fixed guns fire along the barrel. Press A to fire. |
+| Vehicles with a jump or one extra attack | Press left Y (Index: left B). Where both exist, click the right stick to jump. |
+| Spycar gadgets | Hold left Y (Index: left B) and push the right stick: up for rockets, left for lasers, right for smoke, down for the EMP. Right A fires the machine guns, right B switches the headlights and a right stick click jumps. |
+| Spycar cabin buttons | Reach out and touch them with a free hand. The four switches under the screen fire rockets, lasers, smoke and EMP, from left to right. Hold the red button on the gear lever for the machine guns. On the tunnel behind it, amber is the headlights and green is the jump. |
 | Small mounted guns | Look to aim, or grip the gun with either hand to point it. Release to resume head aim. Pull the trigger to fire. |
 | Large seated turrets and deployed artillery | Look to aim and pull the weapon-hand trigger to fire. |
 | Crab Mech and Exomech | Push or pull both handles to walk. Push left and pull right to turn right. Lift to jump and press down to stop. Release for thumbstick movement. Triggers operate weapons. |

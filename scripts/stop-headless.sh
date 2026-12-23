@@ -8,7 +8,8 @@ sleep 2
 # gamescope ignores SIGTERM once its child is gone; escalate.
 pkill -9 -f '^gamescope --backend headless -W [0-9]+ -H [0-9]+ -- .*/Onirism\.exe' 2>/dev/null
 pkill -9 -f '^gamescopereaper -- .*/Onirism\.exe' 2>/dev/null
-WINEPREFIX="$DIR/../prefix/pfx" "$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton10-34/files/bin/wineserver" -k 2>/dev/null
+# the prefix run-headless.sh uses
+WINEPREFIX="${PREFIX:-$(cd "$DIR/../.." && pwd)/OnirismVR-dev/prefix}/pfx" "$HOME/.local/share/Steam/compatibilitytools.d/GE-Proton10-34/files/bin/wineserver" -k 2>/dev/null
 # stop the simulated monado started by run-simvr.sh (only that pid, and only if it is monado-service)
 PIDF="$DIR/monado-sim.pid"
 if [ -f "$PIDF" ]; then

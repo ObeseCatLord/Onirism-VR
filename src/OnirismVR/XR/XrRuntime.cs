@@ -114,6 +114,8 @@ namespace OnirismVR.XR
             GL.IssuePluginEvent(_renderEventPtr, EventInit);
         }
 
+        bool _ranBefore; string _lastInitError;
+
         void InitOnRenderThread()
         {
             try
@@ -121,15 +123,18 @@ namespace OnirismVR.XR
                 CreateInstance();
                 CreateSession();
                 CreateSwapchains();
-                InitState = 1;
+                InitState = 1; _ranBefore = true; _lastInitError = null;
             }
             catch (Exception e)
             {
                 InitError = e.Message;
                 var r = (e as OpenXRException)?.Result ?? XrResult.ErrorRuntimeFailure;
                 InitRetryable = r == XrResult.ErrorRuntimeUnavailable || r == XrResult.ErrorFormFactorUnavailable
-                                || r == XrResult.ErrorInitializationFailed || r == XrResult.ErrorInstanceLost;
-                if (InitRetryable) VRLog.Warn("OpenXR not available yet: " + e.Message);
+                                || r == XrResult.ErrorInitializationFailed || r == XrResult.ErrorInstanceLost
+                                // a runtime that worked before is only restarting
+                                || (_ranBefore && (r == XrResult.ErrorRuntimeFailure || r == XrResult.ErrorSessionLost || r == XrResult.ErrorSystemInvalid));
+                // retried every 5 s: a flat session's log would fill with the same line
+                if (InitRetryable) { if (e.Message != _lastInitError) VRLog.Warn("OpenXR not available yet: " + e.Message); _lastInitError = e.Message; }
                 else VRLog.Error("OpenXR init failed: " + e);
                 DestroyHandles();
                 ReleaseGraphics();
@@ -153,7 +158,7 @@ namespace OnirismVR.XR
         {
             try { Native.MotionFlush(); } catch { }   // the native view caches hold the old swapchain and eye images
             DestroyHandles();
-            SessionRunning = false; FrameWaited = false; _begun = false; ShouldQuit = false; ViewsValid = false;
+            SessionRunning = false; SessionState = XrSessionState.Unknown; FrameWaited = false; _begun = false; ShouldQuit = false; ViewsValid = false;
             _flipFailed = false; FlipCopyFailed = false; InitState = 0; DevFlipTarget = IntPtr.Zero;
             ReleaseGraphics();
             Destroyed = true;

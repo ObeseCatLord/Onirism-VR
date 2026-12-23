@@ -22,7 +22,7 @@ namespace OnirismVR.Game
         const float WidthMeters = 0.34f;          // real-world width of the icon arc
         static GameObject _root;                  // our world-space canvas
         static RectTransform _sel;                // the game's NewWeaponSelection
-        static Transform _selParent; static int _selSibling; static Vector2 _selPos; static Vector3 _selScale; static int _selLayer;
+        static Transform _selParent; static int _selSibling; static Vector2 _selPos, _selAnchorMin, _selAnchorMax; static Vector3 _selScale; static int _selLayer;
         static readonly Dictionary<Transform, int> _layers = new Dictionary<Transform, int>();
         static LineRenderer _ray;
         static Pose _localPose;                   // panel pose in tracking space (follows you, not the hand jitter)
@@ -67,7 +67,7 @@ namespace OnirismVR.Game
                 end = ray.GetPoint(dist);
                 Vector2 local = _root.transform.InverseTransformPoint(end);
                 float best = 95f;
-                var icons = inv.switchIcon;
+                var icons = Icons;
                 for (int i = 0; icons != null && i < icons.Count; i++)
                 {
                     if (!Available(inv, i)) continue;
@@ -117,6 +117,7 @@ namespace OnirismVR.Game
         public static int GadgetStep;
         static int _lastHover = -2;
 
+        static List<GameObject> Icons => VRGameplay.Player != null && VRGameplay.Player.hud != null ? VRGameplay.Player.hud.switchIcon : null;
         static bool Available(Inventory inv, int i) => i < inv.pickedWeapons.Count && inv.pickedWeapons[i] != null;
         static Transform SlotOf(GameObject icon)
         {
@@ -128,7 +129,7 @@ namespace OnirismVR.Game
 
         static void Step(Inventory inv, int dir)
         {
-            int n = inv.switchIcon != null ? inv.switchIcon.Count : 0;
+            int n = Icons != null ? Icons.Count : 0;
             if (n == 0) return;
             int start = _hover >= 0 ? _hover : Mathf.Max(0, inv.selectedPickedWeapon);
             for (int k = 1; k <= n; k++)
@@ -140,7 +141,7 @@ namespace OnirismVR.Game
 
         static RectTransform FindSelector(Inventory inv)
         {
-            var icons = inv.switchIcon;
+            var icons = Icons;
             if (icons == null) return null;
             foreach (var ic in icons)
             {
@@ -157,10 +158,10 @@ namespace OnirismVR.Game
             _sel = FindSelector(inv);
             if (_sel == null) { VRLog.Warn("Weapon selector: the game's NewWeaponSelection HUD was not found"); return; }
             if (_root == null) CreateRoot();
-            try { inv.switchedGun = true; inv.PopulateGunIcons(); } catch { }
+            try { inv.switchedGun = true; VRGameplay.Player.hud.PopulateGunIcons(); } catch { }
 
             // lift the game's selector onto our hand panel (remember everything to put it back)
-            _selParent = _sel.parent; _selSibling = _sel.GetSiblingIndex(); _selPos = _sel.anchoredPosition; _selScale = _sel.localScale; _selLayer = _sel.gameObject.layer;
+            _selParent = _sel.parent; _selSibling = _sel.GetSiblingIndex(); _selPos = _sel.anchoredPosition; _selAnchorMin = _sel.anchorMin; _selAnchorMax = _sel.anchorMax; _selScale = _sel.localScale; _selLayer = _sel.gameObject.layer;
             _layers.Clear();
             foreach (var t in _sel.GetComponentsInChildren<Transform>(true)) { _layers[t] = t.gameObject.layer; t.gameObject.layer = VRManager.VRLayer; }
             _sel.SetParent(_root.transform, false);
@@ -216,18 +217,18 @@ namespace OnirismVR.Game
         /// <summary>The game shows the icons for 1.5 s after a switch: keep them up while the selector is open.</summary>
         static void ShowIcons(Inventory inv)
         {
-            inv.lastIconsShowed = Time.time;
-            var icons = inv.switchIcon;
+            if (VRGameplay.Carol != null) VRGameplay.Carol.lastIconsShowed = Time.time;
+            var icons = Icons;
             for (int i = 0; icons != null && i < icons.Count; i++)
                 if (icons[i] != null && icons[i].activeSelf != Available(inv, i)) icons[i].SetActive(Available(inv, i));
-            if (inv.colorIcons != null)
-                for (int i = 0; i < inv.colorIcons.Count; i++)
-                    if (inv.colorIcons[i] != null && !inv.colorIcons[i].activeSelf) inv.colorIcons[i].SetActive(true);
+            var colors = VRGameplay.Player != null && VRGameplay.Player.hud != null ? VRGameplay.Player.hud.colorIcons : null;
+            for (int i = 0; colors != null && i < colors.Count; i++)
+                if (colors[i] != null && !colors[i].activeSelf) colors[i].SetActive(true);
         }
 
         static void Highlight(Inventory inv)
         {
-            var icons = inv.switchIcon;
+            var icons = Icons;
             for (int i = 0; icons != null && i < icons.Count; i++)
             {
                 if (icons[i] == null) continue;
@@ -255,7 +256,7 @@ namespace OnirismVR.Game
                 VRHaptics.HolsterDraw(h);
             }
             // let the game's own fade-out run briefly in your hand, then give the selector back to the HUD
-            if (inv != null) inv.lastIconsShowed = Time.time - 1.0f;
+            if (VRGameplay.Carol != null) VRGameplay.Carol.lastIconsShowed = Time.time - 1.0f;
             _restoreAt = Time.unscaledTime + 0.55f;
         }
 
@@ -285,15 +286,15 @@ namespace OnirismVR.Game
             if (_sel != null)
             {
                 VRUiQueue.Restore(_sel.gameObject);
-                var icons = VRGameplay.Inv != null ? VRGameplay.Inv.switchIcon : null;
+                var icons = Icons;
                 if (icons != null) foreach (var ic in icons) if (ic != null) SlotOf(ic).localScale = Vector3.one;
                 foreach (var kv in _layers) if (kv.Key != null) kv.Key.gameObject.layer = kv.Value;
                 if (_selParent != null)
                 {
                     _sel.SetParent(_selParent, false);
                     _sel.SetSiblingIndex(_selSibling);
+                    _sel.anchorMin = _selAnchorMin; _sel.anchorMax = _selAnchorMax;
                     _sel.anchoredPosition = _selPos; _sel.localScale = _selScale;
-                    _sel.anchorMin = _sel.anchorMax = new Vector2(0.5f, 0.5f);
                 }
                 else Object.Destroy(_sel.gameObject);   // its HUD is gone (scene change)
             }

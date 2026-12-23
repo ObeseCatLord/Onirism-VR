@@ -274,6 +274,21 @@ namespace OnirismVR.Game
             MagHand = -1;
         }
 
+        /// <summary>Dev command: empty the held gun(s), then put a magazine in by hand.</summary>
+        internal static string HandReloadDev()
+        {
+            var inv = VRGameplay.Inv;
+            var w = inv != null && inv.activeWeapon != null ? inv.activeWeapon.GetComponent<Weapon>() : null;
+            if (w == null) return "no gun";
+            string Clips() => $"{w.clipCount}/{w.clipsize}" + (w.secondary != null ? $" + {w.secondary.clipCount}/{w.secondary.clipsize}" : "");
+            string start = Clips();
+            w.clipCount = 0; if (w.secondary != null) w.secondary.clipCount = 0;
+            GrabMagazine(1 - VRWeapons.HeldHand);
+            string grabbed = $"applies={ManualReloadApplies(w)} mag={MagHand}";
+            Insert(w);
+            return $"{start} -> emptied -> {grabbed} -> {Clips()}";
+        }
+
         static void Insert(Weapon w)
         {
             int h = MagHand;
@@ -282,6 +297,7 @@ namespace OnirismVR.Game
             {
                 int full = (int)(w.clipsize * w.GetClipMult());
                 _allowReload = true;
+                if (w.secondary != null) { w.secondary.Reload(); w.secondary.fireCooldownTime = w.secondary.fireCooldown; }   // dual guns: both at once
                 if (w.clipCount != full) w.Reload();               // the game's own reload: refill, gun animation, old clip drops
                 _allowReload = false;
                 w.clipCount = full;

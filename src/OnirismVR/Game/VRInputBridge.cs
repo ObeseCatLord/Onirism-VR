@@ -34,6 +34,26 @@ namespace OnirismVR.Game
         public static readonly bool[] Up = new bool[N];
         static readonly bool[] _prevHeld = new bool[N];
 
+        // Down lasts one frame, but vehicles read presses in FixedUpdate (50 a second): above 50 fps many frames have no
+        // physics step and the press would be lost. This keeps it until a step has run.
+        static readonly bool[] _stepDown = new bool[N];
+        static readonly float[] _stepDownAt = new float[N];
+        static float _lastFixedTime;
+
+        /// <summary>A press as physics steps see it: true until one step has run (or 0.1 s passed, e.g. paused).</summary>
+        public static bool DownForStep(int input) => _stepDown[input];
+
+        static void UpdateStepPresses()
+        {
+            bool stepped = Time.fixedTime != _lastFixedTime;
+            _lastFixedTime = Time.fixedTime;
+            for (int i = 0; i < N; i++)
+            {
+                if (Down[i]) { _stepDown[i] = true; _stepDownAt[i] = Time.unscaledTime; }
+                else if (stepped || Time.unscaledTime - _stepDownAt[i] > 0.1f) _stepDown[i] = false;
+            }
+        }
+
         public static bool Active;              // VR session focused and bridge enabled
         public static bool SuppressGameplay;    // e.g. weapon wheel or menu pointer open
         public static int LocalPlayerNumber;
@@ -65,7 +85,7 @@ namespace OnirismVR.Game
             Active = GuardHeld = false;
             _guardTime = _chargeT = _dashUntil = _rollQueuedUntil = 0f;
             System.Array.Clear(_pulseUntil, 0, N);
-            for (int i = 0; i < N; i++) { Axis[i] = 0; Held[i] = Down[i] = Up[i] = false; }
+            for (int i = 0; i < N; i++) { Axis[i] = 0; Held[i] = Down[i] = Up[i] = _stepDown[i] = false; }
         }
 
         public static void Update(XrHandState[] hands, bool focused)
@@ -138,6 +158,7 @@ namespace OnirismVR.Game
                     Set(IT.Jump, wp.Primary || TwinControls.Jump);
                     Set(IT.Zoom, wp.Secondary);
                     Set(IT.Sprint, mv.StickClick);
+                    VRVehicles.PressExtras(hands, Held);
                     _climbGrip = false;
                 }
                 else if (VRVehicles.Driving)
@@ -146,6 +167,7 @@ namespace OnirismVR.Game
                     // Grips steer and triggers drive: A fires turrets / vehicle weapons, B toggles lights.
                     Set(IT.Fire, wp.Primary);
                     Set(IT.Zoom, wp.Secondary);
+                    VRVehicles.PressExtras(hands, Held);
                     _climbGrip = false;
                 }
                 else if (!SuppressGameplay)
@@ -210,6 +232,7 @@ namespace OnirismVR.Game
             else if (Time.unscaledTime < _dashUntil) Axis[(int)IT.AxisY] = 1f;
             if (Active) { FlushRoll(); for (int i = 0; i < N; i++) if (Time.unscaledTime < _pulseUntil[i]) Held[i] = true; }
             for (int i = 0; i < N; i++) { Down[i] = Held[i] && !_prevHeld[i]; Up[i] = !Held[i] && _prevHeld[i]; }
+            UpdateStepPresses();
         }
 
         static bool AtMouth(int h) => VR.VRManager.Instance != null && VRWeapons.AtMouth(VR.VRManager.Instance.Rig, h);

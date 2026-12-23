@@ -6,11 +6,11 @@ try {
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(new URL('site/gallery.html',import.meta.url).href);
- assert.equal(await page.locator('article').count(),30);
+ assert.equal(await page.locator('article').count(),31);
  await page.selectOption('#filter','Wheel');
- assert.equal(await page.locator('article').count(),13);
+ assert.equal(await page.locator('article').count(),14);
  await page.check('#dash');
- assert.equal(await page.locator('article').count(),13);
+ assert.equal(await page.locator('article').count(),14);
  await page.click('a[href="index.html#Moon_Rover"]');
  await page.waitForFunction(()=>window.ready);
  assert.match(await page.innerText('#instrument'),/Panel_Console_01/);
@@ -32,7 +32,7 @@ try {
  await page.click('#zoom');await page.click('#reset');
  assert.equal(await page.inputValue('#turn'),'0');
  await page.uncheck('#xray');await page.uncheck('#labels');
- for(const id of ['Manta_Plane','Manta_Plane_Blue','BubbleJet','Ecto1_Drivable','Bumper_car','PirateshipPod','RoadRoller','Jetski_Red','MotorCycle','Buzzard_plane','Cessna_Plane','Plane_prototype','Snowmobile','Snowmobile_Corpo','Kart','Kart_crystal','Hovercraft_Boat','Hovercraft_Artic','DuckyPedalo','Jeep_car','Mobile_Drill']){
+ for(const id of ['Spycar','Manta_Plane','Manta_Plane_Blue','BubbleJet','Ecto1_Drivable','Bumper_car','PirateshipPod','RoadRoller','Jetski_Red','MotorCycle','Buzzard_plane','Cessna_Plane','Plane_prototype','Snowmobile','Snowmobile_Corpo','Kart','Kart_crystal','Hovercraft_Boat','Hovercraft_Artic','DuckyPedalo','Jeep_car','Mobile_Drill']){
   await page.selectOption('#pick',id);
   await page.waitForFunction(()=>window.ready);
   const result=await page.evaluate(()=>{

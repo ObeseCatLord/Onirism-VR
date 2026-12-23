@@ -16,9 +16,16 @@ namespace OnirismVR.Game
                 return reader.ReadToEnd().Trim().Split('\n');
         }
 
+        /// <summary>Model name without "(Clone)" and Unity's " Variant" suffix.</summary>
+        internal static string Id(string name)
+        {
+            name = name.Split('(')[0].Trim();
+            return name.EndsWith(" Variant") ? name.Substring(0, name.Length - 8) : name;
+        }
+
         static string[] Profile(string name)
         {
-            string id = name.Split('(')[0].Trim();
+            string id = Id(name);
             foreach (var row in Profiles)
                 if (row.StartsWith(id + ",", StringComparison.OrdinalIgnoreCase)) return row.Trim().Split(',');
             return null;

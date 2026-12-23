@@ -43,6 +43,9 @@ def face(row):
             w=13+i*6
             art+=trace(f'M{320-w} {64+i*10}L320 {82+i*10}L{320+w} {64+i*10}',accent,4,.96-i*.12)
         for x in (24,616):art+=trace(f'M{x} 77v90',ink,5)
+    elif style=='spy':
+        for x in (170,320,470):art+=trace(f'M{x} 26v210',accent,2,.55)
+        for x in (95,245,395,545):art+=f'<circle cx="{x}" cy="134" r="46" stroke="{ink}" stroke-width="1.5" fill="none" opacity=".22"/>'+trace(f'M{x-58} 134h20M{x+38} 134h20',ink,1.5,.3)
     elif style in ('nautical','dive','aqua'):
         for j in range(7):
             art+=trace(f'M0 {h-8-j*5}q80 -22 160 0t160 0t160 0t160 0',accent,1.6,.6-j*.06)
@@ -55,8 +58,8 @@ def face(row):
     for field in row[20].split():
         key,*values=field.split(':')
         x,y,w,t=map(int,values)
-        label={'speed':'KM/H','health':'HULL' if style in ('nautical','wing','azure') else 'HP','heading':'HDG','weapon':'WEAPON'}[key]
-        size=min(t*.195,w*1.34/len(label))
+        label={'speed':'KM/H','health':'HULL' if style in ('nautical','wing','azure') else 'HP','heading':'HDG','weapon':'WEAPON','rocket':'↑ ROCKET','laser':'← LASER','smoke':'SMOKE →','emp':'↓ EMP'}[key]
+        size=20 if style=='spy' else min(t*.195,w*1.34/len(label))
         art+=text(x+w/2,y+t*.226,label,round(size))
         for i in range(11):
             art+=trace(f'M{x+w*(.1+i*.08)} {y+t*.91}v{t*(.045 if i%5==0 else .02)}',ink,2,.68)

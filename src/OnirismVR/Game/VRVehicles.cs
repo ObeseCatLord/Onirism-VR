@@ -55,6 +55,9 @@ namespace OnirismVR.Game
             if (anim.GetLayerWeight(_vehicleLayer) < .999f) anim.SetLayerWeight(_vehicleLayer, 1);
         }
 
+        /// <summary>Part of someone sitting in the vehicle (you or a co-op player), not of the vehicle itself.</summary>
+        internal static bool IsOccupant(Transform t) => t.GetComponentInParent<CarolController>(true) != null;
+
         static void Classify(VehicleContainer car)
         {
             _classified = car;
@@ -70,7 +73,7 @@ namespace OnirismVR.Game
             bool saddle = false, neck = false;
             foreach (var t in car.GetComponentsInChildren<Transform>(true))
             {
-                if (t.IsChildOf(VRGameplay.Player.transform)) continue;
+                if (IsOccupant(t)) continue;
                 string n = t.name.ToLowerInvariant();
                 saddle |= n == "saddle";
                 neck |= n.StartsWith("neck");
@@ -147,7 +150,7 @@ namespace OnirismVR.Game
             }
             bool scooter = _mount == null && v == null && pl == null && _mechCar == null && _mechPlane == null && _turret == null && carol != null && carol.onScooter;
 
-            if (v != _vehicle || pl != _plane || (!v && !pl && _control != null))
+            if (v != _vehicle || pl != _plane || (!v && !pl && (_control != null || _vehicle is object || _plane is object)))
             {
                 DetachCar();
                 _vehicle = v; _plane = pl;
@@ -161,7 +164,8 @@ namespace OnirismVR.Game
             if (Current == Mode.Mount) _steer = _throttle = _angle = 0f;
             TwinControls.Update(_mechCar ? _mechCar.transform : _mechPlane ? _mechPlane.transform :
                 _plane ? _plane.transform : null, rig);
-            VRDashboard.Update(rig, _vehicle ?? _mechCar ?? _turret, _plane ?? _mechPlane);
+            // not ??: a destroyed vehicle isn't a C# null and would hide the next one
+            VRDashboard.Update(rig, _vehicle ? _vehicle : _mechCar ? _mechCar : _turret, _plane ? _plane : _mechPlane);
             switch (Current)
             {
                 case Mode.Car:
@@ -183,6 +187,90 @@ namespace OnirismVR.Game
 
         // ================================================================ car
 
+        static readonly int[] _touched = { -1, -1 };
+        static int _pressed = -1, _pressedFrame;
+        static float _pressedUntil;
+
+        static System.Collections.Generic.List<FiringManager> Extras(VehicleContainer car) => car && car.mech != null ? car.mech.extraAttack : null;
+
+        /// <summary>The move hand's B / Y is held in a vehicle with several extra attacks: the other stick picks one, not a view turn.</summary>
+        public static bool PickingExtra(XrHandState[] hands) =>
+            (Current == Mode.Car || Current == Mode.Mech) && hands[VRInputBridge.MoveHand].Secondary &&
+            (Extras(_vehicle ? _vehicle : _mechCar)?.Count ?? 0) > 1;
+
+        /// <summary>
+        /// Actions only some vehicles have. Jump: weapon-hand stick click (or the move hand's B / Y when that has no other use).
+        /// Extra attacks: B / Y fires a single one; with several, hold it and push the weapon-hand stick up, left, right or
+        /// down for the first to fourth. Each presses the input its prefab asks for. Cabin buttons do the same where fitted.
+        /// </summary>
+        public static void PressExtras(XrHandState[] hands, bool[] held)
+        {
+            var car = _vehicle ? _vehicle : _mechCar;
+            if (!car) return;
+            var mv = hands[VRInputBridge.MoveHand]; var wp = hands[VRInputBridge.WeaponHand];
+            var guns = Extras(car);
+            int count = guns?.Count ?? 0;
+            int button = Time.unscaledTime < _pressedUntil || Time.frameCount <= _pressedFrame + 3 ? _pressed : -1;
+            if (_touched[0] == VRDashboard.GunButton || _touched[1] == VRDashboard.GunButton) held[(int)IT.Fire] = true;
+            if (button == VRDashboard.LightButton) held[(int)IT.Zoom] = true;
+            if (car.canJump && (button == VRDashboard.JumpButton || wp.StickClick || (count == 0 && mv.Secondary))) held[(int)IT.Jump] = true;
+            if (count == 0) return;
+            int pick = button < VRDashboard.GunButton ? button : -1;
+            if (mv.Secondary)
+            {
+                var s = wp.Stick;
+                if (count == 1) pick = 0;
+                else if (s.magnitude > .6f) pick = Mathf.Abs(s.y) >= Mathf.Abs(s.x) ? (s.y > 0 ? 0 : 3) : s.x < 0 ? 1 : 2;
+            }
+            if (pick >= 0 && pick < count && guns[pick] != null) held[(int)guns[pick].fireInput] = true;
+        }
+
+        /// <summary>
+        /// A free hand's fingertips push the buttons in the cabin. Each works once per touch, except the gear lever's
+        /// button, which fires the guns for as long as it is held.
+        /// </summary>
+        static void TouchButtons(VRRig rig, XrHandState[] hands)
+        {
+            int count = VRDashboard.ButtonCount;
+            for (int h = 0; h < 2; h++)
+            {
+                var hand = hands[h];
+                int nearest = -1;
+                if (count > 0 && hand.PoseValid && !_grab[h] && VRInputBridge.Active && !VRManager.Instance.MenuMode)
+                {
+                    var tip = HandWorld(hand) + rig.ToWorld(new Pose(hand.AimPosition, hand.AimRotation)).rotation * Vector3.forward * (.08f * rig.Scale);
+                    float best = float.MaxValue;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float d = Vector3.Distance(tip, VRDashboard.Button(i, out float reach));
+                        // letting go takes more distance than pushing, so a resting hand doesn't press again
+                        if (d < reach * rig.Scale * (_touched[h] == i ? 1.4f : 1f) && d < best) { best = d; nearest = i; }
+                    }
+                }
+                if (nearest >= 0 && nearest != _touched[h])
+                {
+                    if (nearest != VRDashboard.GunButton) { _pressed = nearest; _pressedUntil = Time.unscaledTime + .12f; _pressedFrame = Time.frameCount; }
+                    VRHaptics.Tick(h, .6f);
+                }
+                _touched[h] = nearest;
+            }
+        }
+
+        internal static bool WheelHandle(int hand, out Vector3 point)
+        {
+            point = _control != null && _control.Available ? _control.Handle(hand) : default;
+            return _control != null && _control.Available;
+        }
+
+        internal static string CarState()
+        {
+            if (!_vehicle) return "no car";
+            var sb = new System.Text.StringBuilder($"{_vehicle.name} pos={_vehicle.transform.position:F1} yaw={_vehicle.transform.eulerAngles.y:F0} vel={_vehicle.rigidbody.linearVelocity:F1} hp={_vehicle.health} lights={(_vehicle.lights ? _vehicle.lights.activeSelf : false)} guns={_vehicle.fireCooldown:F2} t={Time.time:F1} steer={_steer:F2} grab={_grab[0]},{_grab[1]} touch={_touched[0]},{_touched[1]} throttle={_throttle:F1} jumped={(_vehicle.mech != null ? Time.time - _vehicle.mech.jumpTime : -1):F1}s ago up={_vehicle.transform.up.y:F2} wheels={_vehicle.settings.height:F2}/{_vehicle.settings.groundDistance:F2} shots:");
+            var guns = Extras(_vehicle);
+            if (guns != null) foreach (var g in guns) sb.Append($" {g.fireInput}@{g.fireCooldown:F1}");
+            return sb.ToString();
+        }
+
         static Vector3 HandWorld(XrHandState h) => _rig.ToWorldPoint(h.GripPosition + Vector3.up * _rig.FloorOffset);
 
         static bool CanGrab => _control != null && _control.Available && Plugin.Cfg.PhysicalSteering.Value &&
@@ -196,8 +284,9 @@ namespace OnirismVR.Game
 
         static void UpdateCar(VRRig rig, XrHandState[] hands)
         {
+            TouchButtons(rig, hands);
             float max = CarStyle == Style.Bars ? 35f : Mathf.Clamp(Plugin.Cfg.SteeringMaxAngle.Value, 1f, 179f);
-            int held = 0;
+            int held = 0, turning = 0;
             float change = 0;
             bool enabled = CanGrab;
             for (int i = 0; i < 2; i++)
@@ -214,12 +303,15 @@ namespace OnirismVR.Game
                     _grab[i] = true;
                 }
                 else if (radial.sqrMagnitude > .0004f && _previous[i].sqrMagnitude > .0004f)
+                {
                     change += Vector3.SignedAngle(_previous[i], radial, _vehicle.transform.InverseTransformDirection(axis));
+                    turning++;
+                }
                 _previous[i] = radial;
                 held++;
             }
             var stick = hands[VRInputBridge.MoveHand].Stick;
-            if (held > 0) _angle = Mathf.Clamp(_angle + change / held, -max, max);
+            if (held > 0) _angle = Mathf.Clamp(_angle + change / Mathf.Max(turning, 1), -max, max);
             else _angle = Mathf.MoveTowards(_angle, Mathf.Abs(stick.x) > .15f ? stick.x * max : 0, 300 * Time.unscaledDeltaTime);
             _steer = _angle / max;
             _throttle = TriggerThrottle(hands);
@@ -301,6 +393,7 @@ namespace OnirismVR.Game
             _flightDir = Vector3.zero;
             _angle = _bank = _steer = _throttle = 0;
             _pilot = -1; _stickHeld = _grab[0] = _grab[1] = false;
+            _touched[0] = _touched[1] = _pressed = -1;
         }
 
         static float Deflection(float x) => Mathf.Sign(x) * Mathf.Clamp01((Mathf.Abs(x) - .075f) / .925f);
@@ -436,7 +529,7 @@ namespace OnirismVR.Game
         public static string Describe()
         {
             string phys = "";
-            MonoBehaviour v = (MonoBehaviour)_vehicle ?? (MonoBehaviour)_plane ?? (MonoBehaviour)_mechCar ?? _mechPlane;
+            MonoBehaviour v = _vehicle ? _vehicle : _plane ? _plane : _mechCar ? (MonoBehaviour)_mechCar : _mechPlane;
             var rb = v ? v.GetComponent<Rigidbody>() : null;
             if (rb) phys = $" speed={rb.linearVelocity.magnitude:F1} up={v.transform.up.y:F2} kinematic={rb.isKinematic}";
             return Describe0() + phys;

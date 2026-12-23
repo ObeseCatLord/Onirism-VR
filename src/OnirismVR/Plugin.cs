@@ -14,7 +14,7 @@ namespace OnirismVR
     {
         public const string Guid = "com.onirismvr.vr";
         public const string Name = "OnirismVR";
-        public const string Version = "0.2.0";
+        public const string Version = "0.2.1";
 
         public static ManualLogSource Log;
         public static VRConfig Cfg;

@@ -407,7 +407,7 @@ namespace OnirismVR.VR
             VRGunExtras.Release();
             VRWeapons.Release();
             // the flat game lowers its gun again (VR kept the hold countdown at infinity)
-            try { var inv = VRGameplay.Inv; if (inv != null && float.IsPositiveInfinity(inv.rangedWeaponHoldCountDown)) inv.rangedWeaponHoldCountDown = 0f; } catch { }
+            try { var c = VRGameplay.Carol; if (c != null && float.IsPositiveInfinity(c.rangedWeaponHoldCountDown)) c.rangedWeaponHoldCountDown = 0f; } catch { }
             VRVehicles.Release();
             VRBody.Release();
             VRSettingsMenu.Update(Rig, UI, false);

@@ -41,7 +41,7 @@ namespace OnirismVR.Game
 
         public static bool Throwable(Gadget g) => g != null && (g.type == Gadget.GadgetType.Grenade || g.type == Gadget.GadgetType.Throwable) && !g.isToggled && !g.isVehicle && !g.isArmor;
 
-        static bool Ready(Inventory inv, Gadget g) => g != null && g.amount > 0 && inv.gadgetCooldownCountdown < 0 && !inv.spawningGadget
+        static bool Ready(Inventory inv, Gadget g) => g != null && g.amount > 0 && VRGameplay.Carol != null && VRGameplay.Carol.gadgetCooldownCountdown < 0 && !inv.spawningGadget
                                                        && (Time.time - g.timeUsed > g.cooldown || g.amount >= g.ammoUse);
 
         /// <summary>Next/previous available gadget slot.</summary>

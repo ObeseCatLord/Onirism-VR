@@ -81,7 +81,7 @@ namespace OnirismVR.Game
                 _upFor = w; _upMeasured = false;
                 _gunUpLocal = Quaternion.Inverse(VRBody.PalmFromAim(1)) * Vector3.up;   // palm-local controller-up, right hand
             }
-            var rp = inv.weaponBone != null ? inv.weaponBone.transform : null;
+            var rp = inv.PalmR() != null ? inv.PalmR().transform : null;
             if (rp != null && w.transform.parent == rp && VRBody.PalmAnimated[1])
             {
                 var anim = VRBody.AnimPalmRot[1];
@@ -115,7 +115,7 @@ namespace OnirismVR.Game
             VRGameplay.MuzzleAiming = false;
             if (inv.activeWeapon != null && hand.PoseValid && !VRVehicles.Driving)
             {
-                inv.rangedWeaponHoldCountDown = float.PositiveInfinity;   // never auto-lower while VR-aiming
+                if (VRGameplay.Carol != null) VRGameplay.Carol.rangedWeaponHoldCountDown = float.PositiveInfinity;   // never auto-lower while VR-aiming
                 var w = inv.activeWeapon.GetComponent<Weapon>();
                 if (w != null && w.projectileExit != null)
                 {
@@ -679,8 +679,9 @@ namespace OnirismVR.Game
         public static void StowGun(Inventory inv)
         {
             var g = inv.activeWeapon;
-            if (g == null) return;
-            inv.DrawWeapon(null);
+            var eq = VRGameplay.Player != null ? VRGameplay.Player.equipment : null;
+            if (g == null || eq == null) return;
+            eq.DrawWeapon(null);
             if (inv.activeWeapon != null) return;   // the game refused (scooter, forced transformation...)
             HideGun(g);
         }
@@ -696,15 +697,17 @@ namespace OnirismVR.Game
         public static void DrawGun(Inventory inv, int slot, bool keepUmbrella = false)
         {
             if (slot < 0 || slot >= inv.pickedWeapons.Count || inv.pickedWeapons[slot] == null) return;
+            var carol = VRGameplay.Carol; var eq = VRGameplay.Player != null ? VRGameplay.Player.equipment : null;
+            if (carol == null || eq == null) return;
             keepUmbrella &= VRGameplay.MeleeVisible;
             if (!keepUmbrella) HolsterUmbrella(inv, false);
             if (inv.activeWeapon != null && inv.activeWeapon != inv.pickedWeapons[slot]) HideGun(inv.activeWeapon);
             inv.selectedPickedWeapon = slot;
-            inv.rangedWeaponHoldCountDown = float.PositiveInfinity;
-            inv.DrawWeapon(inv.pickedWeapons[slot]);
-            inv.weaponSwitchDelayCountdown = inv.weaponSwitchDelay;
+            carol.rangedWeaponHoldCountDown = float.PositiveInfinity;
+            eq.DrawWeapon(inv.pickedWeapons[slot]);
+            carol.weaponSwitchDelayCountdown = carol.weaponSwitchDelay;
             if (keepUmbrella) ShowUmbrella(inv);   // drawing a gun puts the umbrella away in the game
-            try { inv.PopulateGunIcons(); } catch { }
+            try { VRGameplay.Player.hud.PopulateGunIcons(); } catch { }
         }
 
         static void RestoreWeaponLocal()
@@ -854,23 +857,13 @@ namespace OnirismVR.Game
             VRLog.Info($"Melee hitbox built from '{template.name}': amount={_hitboxDamage.amount} shaft={_shaftLength:F2}m axis={_shaftAxisLocal} swing pace={_swingCooldown:F2}s");
         }
 
-        static readonly AccessTools.FieldRef<Meleetrail, Transform> _trailBase = Patches.TryFieldRef<Meleetrail, Transform>("_base");
-        static readonly AccessTools.FieldRef<Meleetrail, Transform> _trailTip = Patches.TryFieldRef<Meleetrail, Transform>("_tip");
-
-        /// <summary>Shaft direction/length in the melee weapon's local space: the game's swing-trail base->tip if
-        /// present (exact), else a child named *tip*, else bounds of non-skinned meshes.</summary>
+        /// <summary>Shaft direction/length in the melee weapon's local space: the bone farthest from the root for a skinned
+        /// weapon, else a child named *tip*, else bounds of non-skinned meshes.</summary>
         static void FindShaft(Transform root)
         {
             _shaftRoot = root; _shaftTipT = null;
             string how = "default";
             Vector3 baseL = Vector3.zero, tipL = Vector3.zero; bool ok = false;
-            if (_trailBase != null && _trailTip != null) foreach (var t in root.GetComponentsInChildren<Meleetrail>(true))
-            {
-                var tb = _trailBase(t); var tt = _trailTip(t);
-                if (tb == null || tt == null) continue;
-                baseL = root.InverseTransformPoint(tb.position); tipL = root.InverseTransformPoint(tt.position);
-                if ((tipL - baseL).sqrMagnitude > 1e-6f) { ok = true; how = $"trail {tb.name}->{tt.name}"; _shaftTipT = tt; break; }
-            }
             if (!ok)
             {
                 // Skinned weapon (the umbrella is a CAT bone chain along the shaft): the bone farthest from the root is the tip.

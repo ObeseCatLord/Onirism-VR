@@ -39,6 +39,7 @@ namespace OnirismVR.Game
             }
             public Color Color;
             public bool Speed, Compass, Heading, Weapon, Fascia, Digital;
+            public int Gadget = -1;   // index of the extra attack this field shows
         }
         static readonly System.Collections.Generic.List<Dial> Dials = new();
         static readonly System.Collections.Generic.Dictionary<string, Texture2D> Faces = new();
@@ -102,6 +103,39 @@ namespace OnirismVR.Game
             return Mathf.Max(0, Mathf.CeilToInt((gun.fireCooldown + delay - Time.time) * 10f));
         }
 
+        // The Spycar console: switches and readouts in the order of the car's extra attacks.
+        static readonly string[] Gadgets = { "rocket", "laser", "smoke", "emp" };
+        static readonly int[] _gadgets = new int[4];
+
+        static bool ReadGadgets(VehicleContainer car)
+        {
+            var guns = car ? car.mech?.extraAttack : null;
+            bool changed = false;
+            for (int i = 0; i < _gadgets.Length; i++)
+            {
+                int cd = guns != null && i < guns.Count ? Cooldown(guns[i]) : -1;
+                changed |= cd != _gadgets[i];
+                _gadgets[i] = cd;
+            }
+            return changed;
+        }
+
+        // Spycar controls in panel space: the console switches, the gear lever's button, headlights and jump. W is the reach.
+        static readonly Vector4[] Pushers = {
+            new(-.395f, .5f, .22f, .055f), new(-.335f, .5f, .22f, .055f), new(-.275f, .5f, .22f, .055f), new(-.215f, .5f, .22f, .055f),
+            new(-.226f, .4555f, .165f, .045f), new(-.205f, .283f, .066f, .045f), new(-.205f, .275f, .012f, .045f)
+        };
+        public const int GunButton = 4, LightButton = 5, JumpButton = 6;
+        static bool _pushers;
+        public static int ButtonCount => _pushers && _housing ? Pushers.Length : 0;
+
+        /// <summary>A cockpit button's place in the world and how close a fingertip has to come (metres, unscaled).</summary>
+        public static Vector3 Button(int i, out float reach)
+        {
+            reach = Pushers[i].w;
+            return _housing.transform.TransformPoint(Pushers[i]);
+        }
+
         static string Status(int cd) => cd < 0 ? "" : cd == 0 ? "READY" : $"{cd * 0.1f:F1}s";
         public static string Anchor => Dials.Count > 0 && Dials[0].Surface ? Dials[0].Surface.name : "-";
 
@@ -131,6 +165,7 @@ namespace OnirismVR.Game
             int speed = rb ? Mathf.RoundToInt(rb.linearVelocity.magnitude * 3.6f) : 0;
             int bearing = Mathf.RoundToInt(owner.transform.eulerAngles.y) % 360;
             bool changed = _bearing != bearing || _hp != hp || _max != max || _cooldown != cd || _secondary != secondary || _speed != speed;
+            changed |= ReadGadgets(car);
             _bearing = bearing; _hp = hp; _max = max; _cooldown = cd; _secondary = secondary; _speed = speed;
             foreach (var dial in Dials)
             {
@@ -141,6 +176,8 @@ namespace OnirismVR.Game
                 float ratio = Mathf.Clamp01(dial.Speed ? speed / 160f : max > 0 ? (float)hp / max : 0);
                 if (dial.Weapon) ratio = armed ? 1f / (1f + Mathf.Max(0, Mathf.Max(cd, secondary)) * .1f) : 0;
                 if (dial.Heading) ratio = bearing / 360f;
+                int gadget = dial.Gadget >= 0 ? _gadgets[dial.Gadget] : -1;
+                if (dial.Gadget >= 0) ratio = gadget < 0 ? 0 : 1f / (1f + gadget * .1f);
                 if (dial.Slider)
                 {
                     float t = Mathf.Clamp01(speed / 200f);
@@ -150,9 +187,9 @@ namespace OnirismVR.Game
                 if (dial.Fill)
                 {
                     dial.Fill.rectTransform.anchorMax = new Vector2(ratio, 1);
-                    dial.Fill.color = !dial.Speed && !dial.Heading && !dial.Weapon && ratio <= .25f ? new Color(.82f,.08f,.035f) : dial.Color;
+                    dial.Fill.color = !dial.Speed && !dial.Heading && !dial.Weapon && dial.Gadget < 0 && ratio <= .25f ? new Color(.82f,.08f,.035f) : dial.Color;
                 }
-                dial.Show(dial.Heading ? $"{bearing:000}°" :
+                dial.Show(dial.Gadget >= 0 ? (gadget == 0 ? "READY" : gadget < 0 ? "—" : $"{gadget*.1f:F1}") : dial.Heading ? $"{bearing:000}°" :
                     dial.Weapon ? (!armed ? "—" : Mathf.Max(cd, secondary) == 0 ? "OK" : $"{Mathf.Max(cd, secondary)*.1f:F1}") :
                     dial.Speed ? speed.ToString() : max <= 0 ? Status(cd) :
                     (dial.Digital || dial.Needle) ? hp.ToString() : $"HP  {hp} / {max}");
@@ -263,7 +300,7 @@ namespace OnirismVR.Game
             panel.anchoredPosition = new Vector2(x+w*.5f-320, glass.sizeDelta.y*.5f-y-h*.5f);
             var dial = new Dial {
                 Surface = surface, Panel = panel, Digital = true, Speed = spec[0] == "speed",
-                Heading = spec[0] == "heading", Weapon = spec[0] == "weapon",
+                Heading = spec[0] == "heading", Weapon = spec[0] == "weapon", Gadget = System.Array.IndexOf(Gadgets, spec[0]),
                 Color = spec[0] == "speed" ? ink : accent
             };
             var strip = Bar(panel, "Level", new Vector2(.1f,.134f), new Vector2(.9f,.22f));
@@ -272,7 +309,7 @@ namespace OnirismVR.Game
             dial.Value = Caption(panel, new Vector2(0,-.01f*h), new Vector2(.9f*w,.46f*h), (int)(h*.42f));
             dial.Value.color = ink;
             var glyphs = Texture("Dials.digits.png");
-            if (glyphs && !dial.Weapon)
+            if (glyphs && !dial.Weapon && dial.Gadget < 0)
             {
                 dial.Digits = new RawImage[4];
                 for (int i = 0; i < dial.Digits.Length; i++)
@@ -361,13 +398,14 @@ namespace OnirismVR.Game
 
         static void Bind(Transform root)
         {
-            string id = root.name.Split('(')[0].Trim();
+            string id = CockpitControl.Id(root.name);
             var kit = CockpitModels.Find(root);
-            if (kit?.Style == "Binnacle" || kit?.Style == "SledPanel" || kit?.Style == "ReactorPanel" || kit?.Style == "ReaperPanel")
+            if (kit?.Style == "Binnacle" || kit?.Style == "SledPanel" || kit?.Style == "ReactorPanel" || kit?.Style == "ReaperPanel" || kit?.Style == "SpyPanel")
                 _housing = kit.Install(root, kit.Style, kit.Offset);
+            _pushers = kit?.Style == "SpyPanel";
             var renderers = root.GetComponentsInChildren<Renderer>();
             foreach (var r in renderers)
-                if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer) && !r.transform.IsChildOf(VRGameplay.Player.transform))
+                if (r.enabled && (r is MeshRenderer || r is SkinnedMeshRenderer) && !VRVehicles.IsOccupant(r.transform))
                     ClearWindows(r);
             foreach (var row in Instruments)
             {
@@ -395,6 +433,7 @@ namespace OnirismVR.Game
                 }
             }
             _hp = -1; _next = 0;
+            for (int i = 0; i < _gadgets.Length; i++) _gadgets[i] = -2;
         }
 
         public static void Release()

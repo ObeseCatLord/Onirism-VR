@@ -78,7 +78,7 @@ namespace OnirismVR.Game
             RestoreHead();
             foreach (var arm in _arms) { arm.Upper = arm.Fore = arm.Hand = arm.Palm = null; }
             var inv = VRGameplay.Inv; var anim = VRGameplay.Player.anim;
-            _head = inv.headBone != null ? inv.headBone.transform : null;
+            _head = inv.Head() != null ? inv.Head().transform : null;
             if (_head != null && !_head.gameObject.activeInHierarchy)
             {
                 // stale reference after an outfit swap: use the active bone of the same name in Carol's current model
@@ -93,14 +93,14 @@ namespace OnirismVR.Game
                 if (_head == null) _head = anim.GetBoneTransform(HumanBodyBones.Head);
             }
             if (_head != _lastModelHead) { _lastModelHead = _head; ModelVersion++; }
-            if (!_arms[0].Valid) FillFromChain(_arms[0], inv.armBoneL, inv.weaponBoneL);
-            if (!_arms[1].Valid) FillFromChain(_arms[1], inv.armBone, inv.weaponBone);
+            if (!_arms[0].Valid) FillFromChain(_arms[0], inv.UpperArmL(), inv.PalmL());
+            if (!_arms[1].Valid) FillFromChain(_arms[1], inv.UpperArmR(), inv.PalmR());
             // Outfit swaps can leave Inventory.armBone pointing at a bone outside the current palm's chain:
             // derive the arm from the palm upward instead (by name, else parent/grandparent).
-            if (!_arms[0].Valid) FillFromPalm(_arms[0], inv.weaponBoneL);
-            if (!_arms[1].Valid) FillFromPalm(_arms[1], inv.weaponBone);
-            _arms[0].Palm = inv.weaponBoneL != null ? inv.weaponBoneL.transform : _arms[0].Hand;
-            _arms[1].Palm = inv.weaponBone != null ? inv.weaponBone.transform : _arms[1].Hand;
+            if (!_arms[0].Valid) FillFromPalm(_arms[0], inv.PalmL());
+            if (!_arms[1].Valid) FillFromPalm(_arms[1], inv.PalmR());
+            _arms[0].Palm = inv.PalmL() != null ? inv.PalmL().transform : _arms[0].Hand;
+            _arms[1].Palm = inv.PalmR() != null ? inv.PalmR().transform : _arms[1].Hand;
             foreach (var a in _arms)
                 if (a.Valid) { a.LenUpper = Vector3.Distance(a.Upper.position, a.Fore.position); a.LenFore = Vector3.Distance(a.Fore.position, a.Hand.position); }
             for (int i = 0; i < 2; i++) if (_arms[i].Valid) ComputePalmMapping(_arms[i], i);

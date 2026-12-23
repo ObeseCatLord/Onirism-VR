@@ -114,7 +114,7 @@ namespace OnirismVR.VR
                     var rig = VRManager.Instance.Rig; var hr = rig.Origin.rotation * rig.HeadLocal.rotation;
                     sb.Append($"\n  in head frame: exit-root={Quaternion.Inverse(hr) * (pe.position - wt.position)} model-root={Quaternion.Inverse(hr) * (inv.activeWeapon.GetComponentInChildren<Renderer>().bounds.center - wt.position)} exitFwd={Quaternion.Inverse(hr) * pe.forward}");
                     sb.Append($"\n  weapon path={TPath(wt)} exit path={TPath(pe)} wt.parent={(wt.parent ? wt.parent.name : "-")}");
-                    if (inv.weaponBone) foreach (var r in inv.weaponBone.GetComponentsInChildren<Renderer>()) sb.Append($"\n  palmR renderer {TPath(r.transform, 4)} enabled={r.enabled}");
+                    if (inv.PalmR()) foreach (var r in inv.PalmR().GetComponentsInChildren<Renderer>()) sb.Append($"\n  palmR renderer {TPath(r.transform, 4)} enabled={r.enabled}");
                     return sb.ToString(); }
                 case "pointsettings": { if (!VRSettingsMenu.Visible) return "settings not visible"; var rig = VRManager.Instance.Rig;
                     var tgt = VRSettingsMenu.RowTarget(int.Parse(arg)); XR.VRDebugInput.SetHandLookAt(1, new Vector3(0.15f, -0.25f, 0.3f), tgt); return "aiming at " + tgt; }
@@ -180,6 +180,7 @@ namespace OnirismVR.VR
                     p.transform.position = stand; if (c.rigidbody) c.rigidbody.position = stand; VRGameplay.RequestRecenter();
                     return $"under {best.name} bar at {top} (height {top.y - stand.y:F2} above feet, detect {c.monkeyBar.detectDistance:F2}, carol height {c.settings.height:F2})"; }
                 case "climbstate": { var c = VRGameplay.Carol; if (!c) return "no player"; return $"canClimb={c.climb.canClimb} climbing={c.climb.climbing} bars={c.monkeyBar.isGrabbing} grab=[{Game.VRClimb.LastGrab}] bargrab=[{Game.VRClimb.LastBarGrab}] pulling={Game.VRClimb.Pulling} fling={Game.VRClimb.LastFlingSpeed:F1} pull={Game.VRClimb.PullVelocity} pos={c.transform.position} vel={(c.rigidbody ? c.rigidbody.linearVelocity : Vector3.zero)} kin={(c.rigidbody ? c.rigidbody.isKinematic : false)} unlocked={c.climb.unlocked}"; }
+                case "handreload": return Game.VRGunExtras.HandReloadDev();
                 case "gunx": return Game.VRGunExtras.Describe() + $" clip={(inv && inv.activeWeapon ? inv.activeWeapon.GetComponent<Weapon>().clipCount : -1)}";
                 case "setclip": { var wp = inv && inv.activeWeapon ? inv.activeWeapon.GetComponent<Weapon>() : null; if (!wp) return "no gun"; wp.clipCount = int.Parse(arg); return "clip " + wp.clipCount; }
                 case "handto": { var a = Args(arg); int hi = XR.VRDebugInput.HandIndex(a[0]); var rig = VRManager.Instance.Rig; var xr = VRManager.Instance.Xr;
@@ -264,14 +265,61 @@ namespace OnirismVR.VR
                 }
                 case "vehicles": return Vehicles();
                 case "vehscan": return VehScan();
+                case "vehjump":   // let the vehicle Carol sits in jump, to test the button; reports its height and upward speed
+                {
+                    var v = VRGameplay.Player ? VRGameplay.Player.transform.root.GetComponentInChildren<VehicleContainer>() : null; if (!v) return "not in a car";
+                    v.canJump = true; v.settings.height = 1f; v.settings.groundDistance = 3f; v.settings.groundWalkLayers = ~0; v.mech.jumpForce = 3f;
+                    Time.fixedDeltaTime = 0.08f;   // fewer steps than frames, as in a headset
+                    return $"{v.name} jump held={Game.VRInputBridge.Held[(int)InputManager.InputType.Jump]} y={v.transform.position.y:F2} vy={v.GetComponent<Rigidbody>().linearVelocity.y:F2} jumpTime={Time.time - v.mech.jumpTime:F2}";
+                }
                 case "ride": return Ride(arg);
                 case "sit": return SitIn(Args(arg));
+                case "cabin": { var a = Args(arg); int hi = XR.VRDebugInput.HandIndex(a[0]);   // hand onto cabin button N or the wheel ("cabin L wheel")
+                    var rig = VRManager.Instance.Rig; var xr = VRManager.Instance.Xr;
+                    var headYaw = Quaternion.Euler(0, xr.Head.rotation.eulerAngles.y, 0);
+                    Vector3 target;
+                    if (a[1] == "wheel") { if (!Game.VRVehicles.WheelHandle(hi, out target)) return "no wheel"; }
+                    else
+                    {
+                        int n = int.Parse(a[1]);
+                        if (n >= Game.VRDashboard.ButtonCount) return "no such button";
+                        target = Game.VRDashboard.Button(n, out _) - rig.ToWorld(new Pose(Vector3.zero, headYaw)).rotation * Vector3.forward * (.08f * rig.Scale);
+                    }
+                    var off = Quaternion.Inverse(headYaw) * (rig.Origin.InverseTransformPoint(target) - Vector3.up * rig.FloorOffset - xr.Head.position);
+                    XR.VRDebugInput.SetHand(hi, off, Vector3.zero); return $"hand {a[0]} -> {a[1]} {off:F2}"; }
+                case "openspot":   // stand on dry, flat ground with room to drive ahead
+                {
+                    var p = VRGameplay.Player; if (!p) return "no player";
+                    var from = p.transform.position; var rnd = new System.Random(1);
+                    bool Ground(Vector3 at, out Vector3 hit)
+                    {
+                        hit = default;
+                        if (!Physics.Raycast(at + Vector3.up * 12f, Vector3.down, out var h, 30f, ~0, QueryTriggerInteraction.Collide)) return false;
+                        hit = h.point; return !h.collider.isTrigger && h.collider.gameObject.layer != LayerMask.NameToLayer("Water") && h.normal.y > .95f;
+                    }
+                    for (int n = 0; n < 4000; n++)
+                    {
+                        double r = 8 + n * .05, t = rnd.NextDouble() * 6.283; float yaw = rnd.Next(360);
+                        if (!Ground(from + new Vector3((float)(r * Math.Cos(t)), 0, (float)(r * Math.Sin(t))), out var spot)) continue;
+                        var dir = Quaternion.Euler(0, yaw, 0) * Vector3.forward; bool ok = true; float last = spot.y;
+                        for (int k = 1; k <= 14 && ok; k++) { ok = Ground(spot + dir * (3f * k), out var g) && Mathf.Abs(g.y - last) < .25f; last = g.y; }
+                        if (!ok || Physics.CheckSphere(spot + Vector3.up * 2.4f, 2f, ~0, QueryTriggerInteraction.Ignore) || Physics.SphereCast(spot + Vector3.up * 2.2f, 1.6f, dir, out _, 42f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        p.transform.SetPositionAndRotation(spot + Vector3.up * .3f, Quaternion.Euler(0, yaw, 0));
+                        if (VRGameplay.Carol?.rigidbody) VRGameplay.Carol.rigidbody.position = p.transform.position;
+                        VRGameplay.RequestRecenter(); return $"at {spot} yaw {yaw} after {n}";
+                    }
+                    return "none found";
+                }
+                case "sitfrom": _sitFrom = V(Args(arg), 0); return "ok";   // "ride" boards from this far off the seat
+                case "eyeoffset": { var pt = VRGameplay.Player.transform; if (!pt.parent) return "not seated"; var rig = VRManager.Instance.Rig;   // eye from the seat, in the vehicle's yaw frame
+                    return $"eye from seat {Quaternion.Inverse(Quaternion.Euler(0, pt.parent.eulerAngles.y, 0)) * (rig.ToWorldPoint(rig.HeadLocal.position) - pt.parent.position):F3}"; }
+                case "carstate": return Game.VRVehicles.CarState();
                 case "exitvehicle":
                     if (VehicleContainer.list != null) foreach (var vc in VehicleContainer.list) if (vc && vc.GetDriver() == VRGameplay.Carol) { vc.ExitNow(); return "exited " + vc.name; }
                     if (VehiclePlaneContainer.list != null) foreach (var pc in VehiclePlaneContainer.list) if (pc && VRGameplay.Player && VRGameplay.Player.transform.IsChildOf(pc.transform)) { pc.ExitNow(); return "exited " + pc.name; }
                     return "not in a vehicle";
                 case "gadgets": return Gadgets();
-                case "vrgadget": { var inv2 = VRGameplay.Inv; var sb = new System.Text.StringBuilder($"selected={Game.VRGadgets.Selected} holding={Game.VRGadgets.Holding} last='{Game.VRGadgets.Debug}' cooldown={(inv2 ? inv2.gadgetCooldownCountdown : 0):F2}");
+                case "vrgadget": { var inv2 = VRGameplay.Inv; var sb = new System.Text.StringBuilder($"selected={Game.VRGadgets.Selected} holding={Game.VRGadgets.Holding} last='{Game.VRGadgets.Debug}' cooldown={(VRGameplay.Carol ? VRGameplay.Carol.gadgetCooldownCountdown : 0):F2}");
                     for (int i = 0; inv2 && inv2.gadgets != null && i < inv2.gadgets.Count; i++) { var g = Game.VRGadgets.At(inv2, i); sb.Append($"\n  [{i}] {(g ? g.name : "-")} type={(g ? g.type.ToString() : "-")} amount={(g ? g.amount : 0)} canHold={(g ? g.canHold : false)} throw={(g ? g.throwVector : Vector3.zero)} delay={(g ? g.useDelay : 0)}/{(g ? g.disappearDelay : 0)}"); }
                     if (Game.VRGadgets.Selected >= 0) { } if (arg == "next") Game.VRGadgets.Cycle(1); return sb.ToString(); }
                 case "projectiles": { var sb = new System.Text.StringBuilder(); foreach (var pr in UnityEngine.Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None)) if (pr.originGadget != null) { var rb = pr.GetComponent<Rigidbody>(); sb.Append($"\n  {pr.name} pos={pr.transform.position - (VRGameplay.Player ? VRGameplay.Player.transform.position : Vector3.zero)} vel={(rb ? rb.linearVelocity : Vector3.zero)}"); } return sb.Length == 0 ? "none" : sb.ToString(); }
@@ -679,20 +727,20 @@ namespace OnirismVR.VR
             var inv = VRGameplay.Inv; if (inv == null) return "no player";
             var sb = new System.Text.StringBuilder();
             void P(string n, GameObject g) => sb.Append($"\n  {n}: {(g ? HPath(g.transform) + " pos=" + g.transform.position + " fwd=" + g.transform.forward + " up=" + g.transform.up : "null")}");
-            P("armBone", inv.armBone); P("armBoneL", inv.armBoneL); P("weaponBone", inv.weaponBone); P("weaponBoneL", inv.weaponBoneL);
-            P("headBone", inv.headBone); P("backBone", inv.backBone); P("lowerBackBone", inv.lowerBackBone);
+            P("armBone", inv.UpperArmR()); P("armBoneL", inv.UpperArmL()); P("weaponBone", inv.PalmR()); P("weaponBoneL", inv.PalmL());
+            P("headBone", inv.Head()); P("backBone", inv.Spine()); P("lowerBackBone", inv.Pelvis());
             P("player", VRGameplay.Player.gameObject);
-            if (inv.weaponBone) foreach (Transform c in inv.weaponBone.transform) sb.Append("\n    palm child: " + c.name);
-            if (inv.weaponBone && inv.weaponBone.transform.parent) foreach (Transform c in inv.weaponBone.transform.parent) sb.Append("\n    hand child: " + c.name + " pos=" + c.position);
+            if (inv.PalmR()) foreach (Transform c in inv.PalmR().transform) sb.Append("\n    palm child: " + c.name);
+            if (inv.PalmR() && inv.PalmR().transform.parent) foreach (Transform c in inv.PalmR().transform.parent) sb.Append("\n    hand child: " + c.name + " pos=" + c.position);
             return sb.ToString();
         }
 
         /// <summary>Dev: is the left palm the mirror image of the right one (bind pose), and where is each hand's mesh in its palm frame.</summary>
         static string MirrorCheck()
         {
-            var inv = VRGameplay.Inv; if (!inv || !inv.weaponBone || !inv.weaponBoneL) return "no palms";
+            var inv = VRGameplay.Inv; if (!inv || !inv.PalmR() || !inv.PalmL()) return "no palms";
             var sb = new System.Text.StringBuilder();
-            Transform pr = inv.weaponBone.transform, pl = inv.weaponBoneL.transform;
+            Transform pr = inv.PalmR().transform, pl = inv.PalmL().transform;
             foreach (var smr in VRGameplay.Player.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var bones = smr.bones; var mesh = smr.sharedMesh; if (mesh == null || !mesh.isReadable) continue;
@@ -729,8 +777,8 @@ namespace OnirismVR.VR
         /// <summary>Dev: the posed skin around each palm (baked), in that palm's frame; the right one mirrored (z flipped).</summary>
         static string SkinCheck(float radius)
         {
-            var inv = VRGameplay.Inv; if (!inv || !inv.weaponBone || !inv.weaponBoneL) return "no palms";
-            Transform[] palms = { inv.weaponBoneL.transform, inv.weaponBone.transform };
+            var inv = VRGameplay.Inv; if (!inv || !inv.PalmR() || !inv.PalmL()) return "no palms";
+            Transform[] palms = { inv.PalmL().transform, inv.PalmR().transform };
             var sb = new System.Text.StringBuilder();
             var baked = new Mesh();
             foreach (var smr in VRGameplay.Player.GetComponentsInChildren<SkinnedMeshRenderer>(false))
@@ -792,10 +840,12 @@ namespace OnirismVR.VR
         static string VehScan()
         {
             var sb = new System.Text.StringBuilder();
-            string Car(VehicleContainer v) => $"VehicleContainer {v.name} active={v.gameObject.activeInHierarchy} chair={v.chairMode} mechType={v.mechType} mech={(v.mech != null && v.mech.isMech)} " +
+            string Extras(VehicleContainer v) { var s = ""; if (v.mech?.extraAttack != null) foreach (var f in v.mech.extraAttack) if (f != null) s += f.fireInput + ","; return s; }
+            string Car(VehicleContainer v) => $"VehicleContainer {v.name} canJump={v.canJump} extra=[{Extras(v)}] " +
+                $"active={v.gameObject.activeInHierarchy} chair={v.chairMode} mechType={v.mechType} mech={(v.mech != null && v.mech.isMech)} " +
                 $"carCtrl={(v.GetComponent<UnityStandardAssets.Vehicles.Car.CarController>() != null)} boatFloor={(v.floor != null)} weapon={(v.weapon != null)} props={(v.propellers?.Count ?? 0)} seats={(v.sitPoints?.Count ?? 0)} vnum={v.vehicleNumber} rb={(v.GetComponent<Rigidbody>() != null)}";
             string Plane(VehiclePlaneContainer v) => $"VehiclePlaneContainer {v.name} active={v.gameObject.activeInHierarchy} mech={(v.mech != null && v.mech.isMech)} boatFloor={(v.floor != null)} weapon={(v.weapon != null)} props={(v.propellers?.Count ?? 0)} seats={(v.sitPoints?.Count ?? 0)}";
-            foreach (var v in Resources.FindObjectsOfTypeAll<VehicleContainer>()) if (v && v.gameObject.scene.IsValid()) sb.Append("\n  " + Car(v));
+            foreach (var v in Resources.FindObjectsOfTypeAll<VehicleContainer>()) if (v) sb.Append((v.gameObject.scene.IsValid() ? "\n  " : "\n  Prefab ") + Car(v));
             foreach (var v in Resources.FindObjectsOfTypeAll<VehiclePlaneContainer>()) if (v && v.gameObject.scene.IsValid()) sb.Append("\n  " + Plane(v));
             foreach (var sp in Resources.FindObjectsOfTypeAll<VehicleSpawner>())
             {
@@ -830,6 +880,10 @@ namespace OnirismVR.VR
             if (prefab == null)
                 foreach (var v in Resources.FindObjectsOfTypeAll<VehicleContainer>())
                     if (v && v.gameObject.scene.IsValid() && v.name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) { existing = v; break; }
+            if (prefab == null && existing == null) Resources.Load<GameObject>("GADGETS/Ggt" + name);   // mechs come with the gadget that calls them in
+            if (prefab == null && existing == null)
+                foreach (var v in Resources.FindObjectsOfTypeAll<VehicleContainer>())
+                    if (v && !v.gameObject.scene.IsValid() && v.name.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) { prefab = v.transform.root.gameObject; break; }
             if (prefab == null && existing == null) return "not found: " + name;
             GameObject go;
             var pos = at.HasValue ? at.Value + Vector3.up * 1.0f : p.transform.position + p.transform.forward * 3f * p.transform.lossyScale.y + Vector3.up * 0.5f;
@@ -844,7 +898,7 @@ namespace OnirismVR.VR
             _pendingSit = vc != null ? (MonoBehaviour)vc : pc; _sitAt = Time.realtimeSinceStartup + 1.0f;   // let Awake/Start run first
             return $"spawned {go.name} ({(vc ? "VehicleContainer" : pc ? "VehiclePlaneContainer" : "?")}); sitting in 1 s";
         }
-        static MonoBehaviour _pendingSit; static float _sitAt;
+        static MonoBehaviour _pendingSit; static float _sitAt; static Vector3 _sitFrom;
 
         public static void TickPendingSit()
         {
@@ -853,7 +907,7 @@ namespace OnirismVR.VR
             if (!p) return;
             try
             {
-                if (v is VehicleContainer vc) { p.transform.position = vc.sitPoints[0].transform.position; vc.Sit(p.gameObject); }
+                if (v is VehicleContainer vc) { p.transform.position = vc.sitPoints[0].transform.position + _sitFrom; vc.Sit(p.gameObject); }
                 else if (v is VehiclePlaneContainer pc) { p.transform.position = pc.sitPoints[0].transform.position; pc.Sit(p.gameObject); }
                 VRLog.Info("[cmd] seated in " + v.name);
             }
@@ -977,7 +1031,7 @@ namespace OnirismVR.VR
         {
             var inv = VRGameplay.Inv; if (!inv) return "no player";
             var sb = new System.Text.StringBuilder();
-            foreach (var palmGo in new[] { inv.weaponBoneL, inv.weaponBone })
+            foreach (var palmGo in new[] { inv.PalmL(), inv.PalmR() })
             {
                 if (!palmGo) continue;
                 var palm = palmGo.transform;
@@ -1059,7 +1113,7 @@ namespace OnirismVR.VR
             {
                 var inv = VRGameplay.Inv;
                 s += $" player={p.name} pos={p.transform.position} rot={p.transform.eulerAngles.y:F0} anim={p.anim?.runtimeAnimatorController?.name} human={p.anim?.isHuman}" +
-                     $" head={(inv?.headBone ? inv.headBone.transform.position.ToString() : "-")} active={inv?.activeWeapon} umbrellaOut={VRGameplay.UmbrellaOut}" +
+                     $" head={(inv?.Head() ? inv.Head().transform.position.ToString() : "-")} active={inv?.activeWeapon} umbrellaOut={VRGameplay.UmbrellaOut}" +
                      $" weapons=[{(inv == null ? "" : string.Join(",", inv.pickedWeapons.ConvertAll(w => w ? w.name : "null")))}] cam={VRGameplay.Cam?.name} camPos={VRGameplay.Cam?.transform.position}";
             }
             return s;

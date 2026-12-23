@@ -1,152 +1,157 @@
 {
   "BubbleJet": [
     "sharedassets21.assets",
-    3300,
-    3036
+    3298,
+    2784
   ],
   "Bumper_car": [
     "sharedassets48.assets",
-    737,
-    3036
+    736,
+    2784
   ],
   "Buzzard_plane": [
     "sharedassets21.assets",
-    3155,
-    577
+    3153,
+    531
   ],
   "Cessna_Plane": [
     "sharedassets94.assets",
-    1534,
-    577
+    1499,
+    531
   ],
   "Crabmech": [
     "resources.assets",
-    21206,
-    3036
+    20043,
+    2784
   ],
   "DuckyPedalo": [
     "sharedassets94.assets",
-    4856,
-    3036
+    4735,
+    2784
   ],
   "Ecto1_Drivable": [
     "level7",
     17764,
-    3036
+    2784
   ],
   "Exomech": [
     "resources.assets",
-    12411,
-    3036
+    11198,
+    2784
   ],
   "Hovercraft_Artic": [
     "sharedassets15.assets",
-    2405,
-    3036
+    2406,
+    2784
   ],
   "Hovercraft_Boat": [
     "sharedassets9.assets",
-    862,
-    3036
+    864,
+    2784
   ],
   "Jeep_car": [
     "sharedassets19.assets",
-    622,
-    3036
+    623,
+    2784
   ],
   "Jetski_Red": [
     "sharedassets94.assets",
-    4903,
-    3036
+    4782,
+    2784
   ],
   "Kart": [
     "sharedassets10.assets",
     876,
-    3036
+    2784
   ],
   "Kart_crystal": [
     "sharedassets94.assets",
-    5430,
-    3036
+    5293,
+    2784
   ],
   "Manta_Plane": [
     "sharedassets78.assets",
     275,
-    577
+    531
   ],
   "Manta_Plane_Blue": [
     "sharedassets78.assets",
     234,
-    577
+    531
   ],
   "Mobile_Drill": [
     "sharedassets7.assets",
-    12884,
-    3036
+    13251,
+    2784
   ],
   "Moon_Rover": [
     "sharedassets30.assets",
-    994,
-    3036
+    995,
+    2784
   ],
   "MotorCycle": [
     "sharedassets7.assets",
-    8664,
-    3036
+    9038,
+    2784
   ],
   "PirateshipPod": [
     "sharedassets48.assets",
-    893,
-    3036
+    892,
+    2784
   ],
   "Plane_prototype": [
     "sharedassets16.assets",
-    402,
-    577
+    401,
+    531
   ],
   "Reaper_Mech": [
     "sharedassets13.assets",
     1659,
-    3036
+    2784
   ],
   "RoadRoller": [
     "sharedassets9.assets",
-    1088,
-    3036
+    1090,
+    2784
   ],
   "SeaScooter": [
     "sharedassets94.assets",
-    4406,
-    577
+    4290,
+    531
   ],
   "Snowmobile": [
     "sharedassets12.assets",
-    1491,
-    3036
+    1510,
+    2784
   ],
   "Snowmobile_Corpo": [
     "level14",
-    1159,
-    3036
+    1156,
+    2784
+  ],
+  "Spycar": [
+    "resources.assets",
+    18278,
+    2784
   ],
   "Submarine": [
     "sharedassets94.assets",
-    4927,
-    577
+    4805,
+    531
   ],
   "Tank": [
     "level12",
-    7827,
-    3036
+    7797,
+    2784
   ],
   "Tank_Halloween_Charriot": [
     "sharedassets7.assets",
-    9068,
-    3036
+    9440,
+    2784
   ],
   "Tank_Raygun": [
     "level91",
     2178,
-    3036
+    2784
   ]
 }

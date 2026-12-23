@@ -101,7 +101,7 @@ async function receive(s){
    }
   }
  }
- if(['Binnacle','SledPanel','ReactorPanel','ReaperPanel'].includes(kit?.style))add(kit.style,kit.pos);
+ if(['Binnacle','SledPanel','ReactorPanel','ReaperPanel','SpyPanel'].includes(kit?.style))add(kit.style,kit.pos);
  if(kit?.style==='Cabin'){add('EctoCabin',[0,0,0]);add('EctoWheel',kit.pos,14)}
  if(kit?.style==='Single'||kit?.style==='Twin'){
   for(const sign of kit.style==='Twin'?[-1,1]:[1]){
@@ -174,13 +174,13 @@ function panel(){
   if(p.digital){
    for(const spec of p.fields){
     const [key,...args]=spec.split(':'),[x,y,w,h]=args.map(Number);
-    const str=String({speed,health:hp,weapon:'OK',heading:String(bearing).padStart(3,'0')+'°'}[key]);
-    const level={speed:Math.min(speed/160,1),health:hp/100,weapon:1,heading:bearing/360}[key];
+    const str=String({speed,health:hp,weapon:'OK',rocket:'READY',laser:'7.4',smoke:'READY',emp:'READY',heading:String(bearing).padStart(3,'0')+'°'}[key]);
+    const level={speed:Math.min(speed/160,1),health:hp/100,weapon:1,rocket:1,laser:.57,smoke:1,emp:1,heading:bearing/360}[key];
     const color=key==='health'&&hp<=25?'#ff3827':key==='speed'?p.ink:p.fill;
     const width=Math.min(h*.29,.87*w/str.length);
     const layer=document.createElement('canvas');layer.width=w;layer.height=h;
     const glyph=layer.getContext('2d');
-    if(key==='weapon'){
+    if(!['speed','health','heading'].includes(key)){
      glyph.font='bold '+Math.round(.42*h)+'px sans-serif';glyph.textAlign='center';glyph.textBaseline='middle';glyph.fillText(str,w/2,h*.51,w*.9)
     }else for(let j=0;j<str.length;j++){
      const idx=str[j]==='°'?10:Number(str[j]);

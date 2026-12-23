@@ -66,7 +66,7 @@ namespace OnirismVR.Game
         }
 
         public static CockpitModels Find(Transform root) =>
-            Profiles.TryGetValue(root.name.Split('(')[0].Trim(), out var profile) ? profile : null;
+            Profiles.TryGetValue(CockpitControl.Id(root.name), out var profile) ? profile : null;
 
         public MeshRenderer Install(Transform root, string name, Vector3 offset)
         {

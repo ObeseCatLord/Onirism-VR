@@ -35,6 +35,9 @@ namespace OnirismVR.Game
             world = _anchor[hand];
             return _wasActive && _gripping[hand];
         }
+        /// <summary>Unity's ClosestPoint only takes primitive and convex colliders (an error and the point itself otherwise).</summary>
+        static Vector3 Nearest(Collider col, Vector3 p) =>
+            col is BoxCollider || col is SphereCollider || col is CapsuleCollider || (col is MeshCollider mc && mc.convex) ? col.ClosestPoint(p) : col.bounds.ClosestPoint(p);
         static bool _wasActive;
         static float _travel;
         static Vector3 _smoothed;
@@ -102,7 +105,7 @@ namespace OnirismVR.Game
                 for (int k = 0; k < nCols; k++)
                 {
                     var col = _cols[k];
-                    Vector3 q = col is MeshCollider mc && !mc.convex ? col.bounds.ClosestPoint(palm) : col.ClosestPoint(palm);
+                    Vector3 q = Nearest(col, palm);
                     float d = Vector3.Distance(q, palm); if (d < bd) { bd = d; best = q; }
                 }
                 // face the surface and get within the game's climb reach so its own start (and snap) runs
@@ -175,7 +178,7 @@ namespace OnirismVR.Game
                 for (int k = 0; k < nCols; k++)
                 {
                     var col = _cols[k];
-                    Vector3 q = col is MeshCollider mc && !mc.convex ? col.bounds.ClosestPoint(palm) : col.ClosestPoint(palm);
+                    Vector3 q = Nearest(col, palm);
                     float d = Vector3.Distance(q, palm); if (d < bd) { bd = d; best = q; bestCol = col; }
                 }
                 _bar = bestCol; _barPoint = best;

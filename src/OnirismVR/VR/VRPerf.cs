@@ -280,6 +280,7 @@ namespace OnirismVR.VR
             {
                 _deadFx.Clear();
                 foreach (var kv in _aoOriginal) if (kv.Key == null) _deadFx.Add(kv.Key);
+                _beautifyOff.RemoveAll(x => x.b == null);
                 foreach (var b in _deadFx) { _aoOriginal.Remove(b); _hxWorkUntil.Remove(b); }
                 _disabled.RemoveAll(x => x == null);
             }
@@ -303,9 +304,11 @@ namespace OnirismVR.VR
                 object target = b;
                 if (ssr)
                 {
-                    // settings may live in a profile asset: work on a private copy so the asset itself is never changed
+                    // settings may live in a profile asset: VR mode works on a private copy (the asset itself is never changed),
+                    // the other modes get the game's own profile back
                     var prof = Get(b, "_profile") as Object;
-                    if (prof != null && !_profileCopies.Contains(prof)) { var copy = Object.Instantiate(prof); _profileCopies.Add(copy); Set(b, "_profile", copy); }
+                    if (prof != null && _profileCopies.TryGetValue(prof, out var own)) { Set(b, "_profile", own); _profileCopies.Remove(prof); Object.Destroy(prof); prof = own; }
+                    if (prof != null && mode == "VR") { var copy = Object.Instantiate(prof); _profileCopies[copy] = prof; Set(b, "_profile", copy); }
                 }
                 var fields = hx ? HxFields : SsrFields;
                 if (!_aoOriginal.ContainsKey(b))
@@ -337,7 +340,7 @@ namespace OnirismVR.VR
             catch (System.Exception e) { VRLog.Warn($"{tn} setup: " + e.Message); }
         }
 
-        static readonly HashSet<Object> _profileCopies = new HashSet<Object>();
+        static readonly Dictionary<Object, Object> _profileCopies = new Dictionary<Object, Object>();   // copy -> the game's
 
         static void ApplyAO(Behaviour b)
         {
@@ -458,6 +461,9 @@ namespace OnirismVR.VR
 
         static readonly Dictionary<Behaviour, object> _beautifyQuality = new Dictionary<Behaviour, object>();
 
+        // switched off for VR while they were on: back on when VR stops
+        static readonly List<(Behaviour b, MemberInfo m)> _beautifyOff = new List<(Behaviour, MemberInfo)>();
+
         static void TrimBeautify(Behaviour b)
         {
             var t = b.GetType();
@@ -470,9 +476,9 @@ namespace OnirismVR.VR
             foreach (var n in BeautifyOff)
             {
                 var p = t.GetProperty(n, BindingFlags.Instance | BindingFlags.Public);
-                if (p != null && p.PropertyType == typeof(bool) && p.CanWrite) { try { p.SetValue(b, false); } catch { } continue; }
+                if (p != null && p.PropertyType == typeof(bool) && p.CanWrite) { try { if ((bool)p.GetValue(b)) { p.SetValue(b, false); _beautifyOff.Add((b, p)); } } catch { } continue; }
                 var f = t.GetField(n, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (f != null && f.FieldType == typeof(bool)) { try { f.SetValue(b, false); } catch { } }
+                if (f != null && f.FieldType == typeof(bool)) { try { if ((bool)f.GetValue(b)) { f.SetValue(b, false); _beautifyOff.Add((b, f)); } } catch { } }
             }
         }
 
@@ -491,6 +497,9 @@ namespace OnirismVR.VR
             foreach (var kv in _beautifyQuality)
                 if (kv.Key != null) try { kv.Key.GetType().GetProperty("quality").SetValue(kv.Key, kv.Value); } catch { }
             _beautifyQuality.Clear();
+            foreach (var (b, m) in _beautifyOff)
+                if (b != null) try { if (m is PropertyInfo p) p.SetValue(b, true); else ((FieldInfo)m).SetValue(b, true); } catch { }
+            _beautifyOff.Clear();
             if (_origCascades >= 0) QualitySettings.shadowCascades = _origCascades;
             _disabled.Clear(); _processed.Clear();
             RestoreTerrainBillboards();

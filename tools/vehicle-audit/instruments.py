@@ -1,6 +1,6 @@
 """Bake cockpit trim and dial faces. Only the fill, needle and live values change at runtime."""
 import digital
-import csv, math, subprocess, tempfile
+import csv, math, subprocess, sys, tempfile
 from pathlib import Path
 
 game=Path(__file__).resolve().parents[2]/'src/OnirismVR/Game'
@@ -140,12 +140,14 @@ def make(style,trim,fill,tag,kind,bias,display=None):
 seen=set()
 for row in csv.reader((game/'Instruments.csv').open()):
     key=row[10]+'-'+row[14]
-    if key in seen:continue
+    if key in seen or sys.argv[1:] and row[10] not in sys.argv[1:]:continue   # name styles to bake only those
     seen.add(key)
     with tempfile.TemporaryDirectory() as tmp:
         svg=Path(tmp)/'face.svg'
         svg.write_text(digital.face(row) if row[16:17]==["digital"] else make(*row[10:17]))
         subprocess.run(['inkscape',str(svg),'-o',str(out/(key+'.png'))],check=True)
+
+if sys.argv[1:]:sys.exit()
 
 # Full UV replacement for the drill's recessed, rounded 20-vertex display.
 art='<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="220">'+rect(0,0,1024,220,0,'#25211b')

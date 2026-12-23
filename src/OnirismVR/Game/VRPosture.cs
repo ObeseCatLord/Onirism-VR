@@ -87,6 +87,7 @@ namespace OnirismVR.Game
         static bool _wantSneak, _inCarolUpdate;
         internal static void CarolUpdate_Pre(CarolController __instance) { if (__instance == VRGameplay.Carol) _inCarolUpdate = true; }
         internal static void CarolUpdate_Post() => _inCarolUpdate = false;
+        internal static void PauseCarolUpdate(bool pause) => _inCarolUpdate = !pause;
         internal static bool ToggleSneaking_Pre(CarolController __instance, bool toggle)
         {
             if (__instance != VRGameplay.Carol || !Patches.VRActive) return true;
@@ -119,7 +120,7 @@ namespace OnirismVR.Game
                 else carol.ToggleSneaking(target == Sneak);   // direct: the game's SneakToggle input means "go prone" while aiming
             }
             catch (System.Exception e) { VRLog.Warn("posture: " + e.Message); }
-            if (Plugin.Cfg.DevCommands.Value) VRLog.Info($"Posture {cur} -> {target}: now prone={carol.dive.isProne} sneaking={carol.sneak.sneaking} weaponDrawn={carol.weaponDrawn}");
+            if (Plugin.Cfg.DevCommands.Value) VRLog.Info($"Posture {cur} -> {target}: now prone={carol.dive?.isProne} sneaking={carol.sneak?.sneaking} weaponDrawn={carol.weaponDrawn}");
             VRHaptics.Posture(VRInputBridge.WeaponHand, target > cur);
         }
 

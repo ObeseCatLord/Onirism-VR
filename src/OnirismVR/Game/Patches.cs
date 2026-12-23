@@ -43,13 +43,12 @@ namespace OnirismVR.Game
             Guard("VR Beautify", () => VR.VRBeautify.Apply(h));
             Guard("gadgets", () => VRGadgets.Apply(h));
             Guard("weapons", () => VRWeapons.Apply(h));
-            // planar reflections (Lux water, mirrors, the occlusion water) re-render the scene for every camera that sees them:
+            // planar reflections (Lux water, mirrors) re-render the scene for every camera that sees them:
             // not for the scope's lens picture (a few centimetres of glass; a whole reflection render each time)
             Guard("scope reflections", () =>
             {
                 h.Patch(AccessTools.Method(typeof(LuxWater.LuxWater_PlanarReflection), "RenderHelpCameras"), prefix: new HarmonyMethod(typeof(Patches), nameof(LuxReflection_Pre)));
                 h.Patch(AccessTools.Method(typeof(MirrorReflection), "OnWillRenderObject"), prefix: new HarmonyMethod(typeof(Patches), nameof(Reflection_Pre)));
-                h.Patch(AccessTools.Method(typeof(Water_occlusion), "OnWillRenderObject"), prefix: new HarmonyMethod(typeof(Patches), nameof(Reflection_Pre)));
             });
             Guard("canvas capture", () => h.Patch(AccessTools.Method(typeof(UnityEngine.UI.CanvasScaler), "OnEnable"), postfix: new HarmonyMethod(typeof(VR.VRUI), nameof(VR.VRUI.CanvasScalerEnabled_Post))));
             try { h.Patch(AccessTools.Method(typeof(Weapon), "EndInitProjectile"), postfix: new HarmonyMethod(typeof(Patches), nameof(EndInitProjectile_Post))); }
@@ -81,10 +80,13 @@ namespace OnirismVR.Game
             Patch(h, typeof(CameraController), "ShakeCamera", prefix: nameof(SkipIfLocalVR));
             Patch(h, typeof(CameraController), "ShakeCam", prefix: nameof(SkipIfLocalVR));
             Patch(h, typeof(CameraController), "DetectCameraPlayerClipping", prefix: nameof(DetectClipping_Pre));
-            Patch(h, typeof(CameraController), "MoveCamera", prefix: nameof(MoveCamera_Pre), postfix: nameof(MoveCamera_Post));
+            // one per camera state (follow, locked, side-scroller)
+            foreach (var move in new[] { "Normal_MoveCamera", "LockedCamera_MoveCamera", "LazyBox_MoveCamera" })
+                Patch(h, typeof(CameraController), move, prefix: nameof(MoveCamera_Pre), postfix: nameof(MoveCamera_Post));
             // --- movement direction (controller-relative locomotion) ---
             Patch(h, typeof(CarolController), "Update", prefix: nameof(CarolMove_Pre), postfix: nameof(CarolUpdate_Post));
             Patch(h, typeof(CarolController), "FixedUpdate", prefix: nameof(CarolMove_Pre), postfix: nameof(CarolMove_Post));
+            Patch(h, typeof(CarolController), "UpdateInventory", prefix: nameof(UpdateInventory_Pre), postfix: nameof(UpdateInventory_Post));
             // --- weapons ---
             try
             {
@@ -173,7 +175,7 @@ namespace OnirismVR.Game
         {
             if (!VRInputBridge.Applies(playerNumber)) return;
             if (Blocked(type)) { __result = false; return; }
-            __result |= VRInputBridge.Down[(int)type];
+            __result |= Time.inFixedTimeStep ? VRInputBridge.DownForStep((int)type) : VRInputBridge.Down[(int)type];
         }
 
         static void GetInputUp_Post(int playerNumber, IT type, ref bool __result)
@@ -210,9 +212,9 @@ namespace OnirismVR.Game
         {
             __state = default;
             if (!(VRActive && IsLocal(__instance))) return;
-            var inv = __instance.player.inventory;
-            if (inv == null || inv.backBone == null) return;
-            var bb = inv.backBone.transform;
+            var spine = __instance.player.inventory.Spine();
+            if (spine == null) return;
+            var bb = spine.transform;
             __state.a = bb; __state.ra = bb.localRotation;
             if (bb.childCount > 0) { __state.b = bb.GetChild(0); __state.rb = __state.b.localRotation; }
             if (bb.parent != null) { __state.c = bb.parent; __state.rc = __state.c.localRotation; }
@@ -226,7 +228,7 @@ namespace OnirismVR.Game
             __state.a.localRotation = __state.ra;
             if (__state.b) __state.b.localRotation = __state.rb;
             if (__state.c) __state.c.localRotation = __state.rc;
-            // Body yaw is handled by VRBody (MoveCamera snaps it to camera yaw while a gun is out).
+            // Body yaw is handled by VRBody (the game snaps it to camera yaw while a gun is out).
             if (VRGameplay.BodyYawOverride) __state.player.rotation = __state.playerRot;
         }
 
@@ -234,14 +236,36 @@ namespace OnirismVR.Game
         // CarolController reads it, then restore.
         struct CamRot { public Transform t; public Quaternion r; public Vector3 position; public bool moved; }
 
+        static CamRot _carolMove;   // the turn in effect during the current Carol update
+
         static void CarolMove_Pre(CarolController __instance, out CamRot __state)
         {
-            __state = default;
+            __state = _carolMove = default;
             if (!VRActive || !IsLocal(__instance.player) || __instance.playerCamera == null) return;
             if (!VRGameplay.TryGetMoveRotation(out var rot)) return;
             var t = __instance.playerCamera.transform;
             __state.t = t; __state.r = t.rotation;
+            _carolMove = __state;
             t.rotation = rot;
+        }
+
+        // Carol's update also runs her weapons and gadgets: those aim with the real camera (throws went where you walk),
+        // and what they do to her posture isn't her own per-frame sneak rule (VRPosture).
+        static void UpdateInventory_Pre(CarolController __instance, out CamRot __state)
+        {
+            __state = default;
+            if (!VRActive || __instance != VRGameplay.Carol) return;
+            VRPosture.PauseCarolUpdate(true);
+            if (_carolMove.t == null) return;
+            __state.t = _carolMove.t; __state.r = _carolMove.t.rotation;
+            _carolMove.t.rotation = _carolMove.r;
+        }
+
+        static void UpdateInventory_Post(CarolController __instance, CamRot __state)
+        {
+            if (!VRActive || __instance != VRGameplay.Carol) return;
+            VRPosture.PauseCarolUpdate(false);
+            CarolMove_Post(__state);
         }
 
         static void CarolMove_Post(CamRot __state)
@@ -322,10 +346,27 @@ namespace OnirismVR.Game
         static void VehicleMove_Pre(MonoBehaviour __instance, out CamRot __state)
         {
             __state = default;
-            if (!VRActive || !VRVehicles.IsMine(__instance) || !VRVehicles.VehicleMoveRotation(out var rot)) return;
+            if (!VRActive || !VRVehicles.IsMine(__instance)) return;
+            if (__instance is VehicleContainer car) StepPresses(car);
+            if (!VRVehicles.VehicleMoveRotation(out var rot)) return;
             var cam = VRGameplay.Cam; if (cam == null) return;
             __state.t = cam.transform; __state.r = cam.transform.rotation;
             cam.transform.rotation = rot;
+        }
+
+        /// <summary>A vehicle's Update copies single-shot presses for its physics step, which may not come in that frame.</summary>
+        static void StepPresses(VehicleContainer car)
+        {
+            int n = VRInputBridge.LocalPlayerNumber;
+            if (car.playerInputsDown == null || n < 0 || n >= car.playerInputsDown.Count || !VRInputBridge.Applies(n)) return;
+            var down = car.playerInputsDown[n];
+            KeepPress(down, IT.Fire); KeepPress(down, IT.WeaponToggle);
+            if (car.mech?.extraAttack != null) foreach (var gun in car.mech.extraAttack) if (gun != null) KeepPress(down, gun.fireInput);
+        }
+
+        static void KeepPress(System.Collections.Generic.Dictionary<IT, bool> down, IT type)
+        {
+            if (VRInputBridge.DownForStep((int)type) && !Blocked(type)) down[type] = true;
         }
 
         static void EndInitProjectile_Post(Entity player, Weapon weapon, Projectile projectileInstance)

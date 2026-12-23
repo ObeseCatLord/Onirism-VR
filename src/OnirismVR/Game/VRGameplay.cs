@@ -168,7 +168,7 @@ namespace OnirismVR.Game
         /// <summary>
         /// World scale = Carol's eye height / your real eye height, so you see the world from Carol's height and it
         /// looks proportionally bigger (IPD and near clip scale with it). Carol's eye point comes from the game's own
-        /// first-person camera placement (camFPSPosition + FPSCamPositionOffset, tuned per outfit model);
+        /// first-person camera placement (ModelData.FPSCameraPosition + FPSCamPositionOffset, tuned per outfit model);
         /// the head bone is only a fallback.
         /// </summary>
         /// <summary>Carol standing still and upright on the ground: the only time her body is measured (eye placement,
@@ -195,13 +195,13 @@ namespace OnirismVR.Game
             // every outfit mesh, so the automatic recenters (after the map, a cutscene, a teleport) don't redo it
             bool outfitChanged = VRBody.ModelVersion != _eyeBind;
             if (outfitChanged) _eyePending = true;
-            if (Inv != null && _eyePending && (PoseNeutral || _eyeBind < 0))
+            if (Inv != null && Player.modelData != null && _eyePending && (PoseNeutral || _eyeBind < 0))
             {
                 _eyePending = !PoseNeutral;   // a first measurement off a neutral pose is redone once Carol stands still
                 _eyeBind = VRBody.ModelVersion;
                 float s = Player.transform.lossyScale.y;
-                Vector3 fps = Inv.camFPSPosition + (Cam != null ? Cam.FPSCamPositionOffset : Vector3.zero);
-                float boneEye = Inv.headBone != null ? Inv.headBone.transform.position.y - Player.transform.position.y + 0.10f * s : -1f;
+                Vector3 fps = Player.modelData.FPSCameraPosition + (Cam != null ? Cam.FPSCamPositionOffset : Vector3.zero);
+                float boneEye = Inv.Head() != null ? Inv.Head().transform.position.y - Player.transform.position.y + 0.10f * s : -1f;
                 string prev = $"{_carolEyeHeight:F3}";
                 // some bulky outfits (bomb suit...) use an over-the-shoulder "first-person" camera: not an eye position
                 bool fpsIsEye = Mathf.Abs(fps.x) < 0.15f * s && fps.z > -0.6f * s;
@@ -209,8 +209,8 @@ namespace OnirismVR.Game
                 {
                     _carolEyeHeight = fps.y;
                     // Forward offset from the head bone (the game's FPS camera sits slightly behind the head to avoid clipping).
-                    _carolEyeForward = Inv.headBone != null
-                        ? Mathf.Clamp(Vector3.Dot(Inv.headBone.transform.position - Player.transform.position, Player.transform.forward) + 0.07f * s, 0f, 0.12f * s)
+                    _carolEyeForward = Inv.Head() != null
+                        ? Mathf.Clamp(Vector3.Dot(Inv.Head().transform.position - Player.transform.position, Player.transform.forward) + 0.07f * s, 0f, 0.12f * s)
                         : 0.08f * s;
                     _eyeSource = "game first-person camera";
                 }
@@ -266,10 +266,12 @@ namespace OnirismVR.Game
                     _seatParent = pt;
                     // Put the head where Carol's head is when sitting, facing the vehicle's forward.
                     float yaw = pt.eulerAngles.y - rig.HeadYawLocal;
-                    Vector3 eye = Inv != null && Inv.headBone != null ? Inv.headBone.transform.position : feet + Vector3.up * _carolEyeHeight;
+                    Vector3 eye = Inv != null && Inv.Head() != null ? Inv.Head().transform.position : feet + Vector3.up * _carolEyeHeight;
                     var rot = Quaternion.Euler(0, yaw, 0);
                     Vector3 originPos = eye - rot * (rig.HeadLocal.position * rig.Scale) + pt.forward * (_carolEyeForward + Plugin.Cfg.HeadForwardOffset.Value * rig.Scale);
-                    if (CockpitControl.SeatEye(pt, out var cockpitEye)) originPos = cockpitEye - rot * (rig.HeadLocal.position * rig.Scale);
+                    if (CockpitControl.SeatEye(pt, out var cockpitEye))
+                        // The game slides Carol from where they stood into the seat after attaching them: measure from the seat.
+                        originPos = cockpitEye - rot * (rig.HeadLocal.position * rig.Scale) + pt.position - pt.parent.position;
                     _seatLocalOrigin = WorldToSeat(originPos);
                     _seatLocalYaw = yaw - pt.eulerAngles.y;
                 }
@@ -345,7 +347,7 @@ namespace OnirismVR.Game
 
         static void HandleTurning(VRRig rig, XrHandState[] hands)
         {
-            if (hands == null || !VRInputBridge.Active || VRInputBridge.SuppressGameplay || VRManager.Instance.MenuMode) return;
+            if (hands == null || !VRInputBridge.Active || VRInputBridge.SuppressGameplay || VRManager.Instance.MenuMode || VRVehicles.PickingExtra(hands)) return;
             float x = hands[VRInputBridge.WeaponHand].Stick.x;
             float delta = 0;
             if (Plugin.Cfg.SnapTurn.Value)
@@ -379,7 +381,7 @@ namespace OnirismVR.Game
         {
             var head = rig.ToWorld(rig.HeadLocal);
             Cam.transform.SetPositionAndRotation(head.position, head.rotation);
-            // Keep the game's own yaw/pitch store consistent so next frame's MoveCamera (body yaw while aiming,
+            // Keep the game's own yaw/pitch store consistent so the game's next camera move (body yaw while aiming,
             // lock-on, interaction raycasts) agrees with where we look.
             var e = head.rotation.eulerAngles;
             float pitch = Mathf.DeltaAngle(0, e.x);

@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -111,6 +112,9 @@ func install(game string, payload []byte, tag string) error {
 	defer root.Close()
 	lock := ".onirism-vr-install.lock"
 	f, err := root.OpenFile(lock, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("another installation is running, or an earlier one was interrupted; if none is running, delete %s and try again", filepath.Join(game, lock))
+	}
 	if err != nil {
 		return fmt.Errorf("acquire installation lock: %w", err)
 	}

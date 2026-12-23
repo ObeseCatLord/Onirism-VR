@@ -13,7 +13,10 @@ namespace OnirismVR.Game
     /// </summary>
     public static class VRIntroSkip
     {
-        public static bool Running, Requested;
+        public static bool Requested;
+        // by frame, not a flag: the game can drop the coroutine mid-wait (scene change), and a flag would stay set for good
+        static int _waitFrame = -10;
+        public static bool Running => Time.frameCount - _waitFrame <= 1;
         const float DefaultWait = 41f;
         static readonly AccessTools.FieldRef<WaitForSeconds, float> _seconds = Patches.TryFieldRef<WaitForSeconds, float>("m_Seconds");
 
@@ -31,15 +34,14 @@ namespace OnirismVR.Game
 
         static IEnumerator Wrap(IEnumerator game)
         {
-            Requested = false;
             while (game.MoveNext())
             {
                 if (!(game.Current is WaitForSeconds wait)) { yield return game.Current; continue; }
                 float length = _seconds != null ? _seconds(wait) : DefaultWait;
-                Running = true;
+                Requested = false;
                 float t = 0f;
-                while (t < length && !Requested) { t += Time.deltaTime; yield return null; }
-                Running = false;
+                while (t < length && !Requested) { _waitFrame = Time.frameCount; t += Time.deltaTime; yield return null; }
+                _waitFrame = -10;
                 if (Requested)
                 {
                     VRLog.Info($"Intro skipped after {t:F1} s");

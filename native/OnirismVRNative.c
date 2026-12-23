@@ -467,6 +467,9 @@ static void SegmentEvent(int id)
 }
 EXPORT double OVR_SegmentRead(int *count) { *count = g_segN; double s = g_segSum; g_segSum = 0; g_segN = 0; return s; }
 
+static ID3D11Texture2D *g_shadowCache;
+static int g_shadowFresh;   /* the shared shadow map below was captured this frame */
+
 /* event 1: frame rendering begins, 2: it ends */
 static void __stdcall TimingEvent(int id)
 {
@@ -476,6 +479,7 @@ static void __stdcall TimingEvent(int id)
     ID3D11DeviceContext *c = g_tctx;
     if (id == 1)
     {
+        g_shadowFresh = 0;
         for (int i = 0; i < TQ; i++) TimingCollect(i);
         if (g_tq[g_tqi].pending) return;            /* GPU far behind: skip this frame */
         c->lpVtbl->Begin(c, (ID3D11Asynchronous *)g_tq[g_tqi].disj);
@@ -507,7 +511,6 @@ EXPORT void OVR_TimingRead(double *out)
  * The sun's cascaded shadow map is rendered by the first eye and reused by the second: a command buffer at the sun's
  * LightEvent.AfterShadowMap issues event 10 in the first eye's render (copy the bound shadow map aside) and event 11 in
  * the second's (whose shadow casters are culled away; the copy is put back before the screen-space shadow pass). */
-static ID3D11Texture2D *g_shadowCache;
 static D3D11_TEXTURE2D_DESC g_shadowDesc;
 static volatile LONG g_shadowCaptures, g_shadowInjects, g_shadowMisses;
 static char g_shadowInfo[256], g_shadowMissInfo[160], g_shadowAll[420];
@@ -554,7 +557,13 @@ static void __stdcall ShadowEvent(int id)
             snprintf(g_shadowInfo, sizeof(g_shadowInfo), "shadow map %ux%u format %u samples %u bind 0x%X", d.Width, d.Height, d.Format, d.SampleDesc.Count, d.BindFlags);
         }
         c->lpVtbl->CopyResource(c, (ID3D11Resource *)g_shadowCache, (ID3D11Resource *)sm);
+        g_shadowFresh = 1;
         InterlockedIncrement(&g_shadowCaptures);
+    }
+    else if (id == 11 && !g_shadowFresh)
+    {
+        /* the first eye had no casters, so Unity drew no shadow map: an older frame's must not appear in the second eye only */
+        snprintf(g_shadowMissInfo, sizeof(g_shadowMissInfo), "last miss: event 11, nothing kept this frame"); InterlockedIncrement(&g_shadowMisses);
     }
     else if (id == 11)
     {

@@ -14,7 +14,7 @@ with (game/'Fittings.csv').open() as src:
     fittings={row[0]:row[1:] for row in csv.reader(src)}
 
 def assets():
-    models={key:model(key) for key in ['EctoWheel','EctoCabin','PilotGrip','StickSocket','MantaSocket','JetSocket','Binnacle','SledPanel','ReactorPanel','ReaperPanel']}
+    models={key:model(key) for key in ['EctoWheel','EctoCabin','PilotGrip','StickSocket','MantaSocket','JetSocket','Binnacle','SledPanel','ReactorPanel','ReaperPanel','SpyPanel']}
     models['drill']='data:image/png;base64,'+base64.b64encode((game/'Dials'/'drill.png').read_bytes()).decode()
     models['trim']='data:image/jpeg;base64,'+base64.b64encode((game/'EctoTrim.jpg').read_bytes()).decode()
     models['tiles']=(game/'Surfaces.txt').read_text().splitlines()
